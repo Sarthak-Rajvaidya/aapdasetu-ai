@@ -1,28 +1,30 @@
 
 """
 ============================================================
-AAPDASETU AI — DISASTER RISK PREDICTOR
+AAPDASETU AI - DISASTER RISK PREDICTOR
 File: Backend/app/api/predictor.py
 ============================================================
 
-API:
+Endpoint:
     POST /api/predict
 
-Input:
-    rainfall
-    temperature
-    humidity
+Input features:
+    1. Rainfall (mm)
+    2. Temperature (Celsius)
+    3. Humidity (%)
 
-ML model output:
+Model output:
     0 = No elevated risk detected
     1 = Elevated risk detected
 
-Important:
-    The ML model performs binary classification.
-    The environmental disaster category is assigned separately
-    using transparent threshold-based educational logic.
+IMPORTANT:
+    The trained ML model performs binary classification.
 
-    This application does NOT provide official disaster warnings.
+    Disaster categories such as Flood, Heatwave and Storm
+    are assigned using separate threshold-based educational
+    logic, and only when the model predicts class 1.
+
+    This application is not an official warning system.
 ============================================================
 """
 
@@ -79,10 +81,10 @@ _model_load_error = None
 
 def load_model():
     """
-    Load the trained machine-learning model.
+    Load the trained ML model using the configured model path.
 
-    The configured model must be a trusted,
-    scikit-learn compatible estimator or pipeline.
+    The model must be a trusted, compatible estimator or
+    scikit-learn pipeline with a predict() method.
     """
 
     global _model, _model_load_error
@@ -104,7 +106,7 @@ def load_model():
             getattr(loaded_model, "predict", None)
         ):
             raise ValueError(
-                "Loaded model does not implement predict()."
+                "The loaded model does not implement predict()."
             )
 
         _model = loaded_model
@@ -119,11 +121,11 @@ def load_model():
         _model_load_error = str(exc)
 
         logger.exception(
-            "Failed to load the AapdaSetu ML model."
+            "Unable to load the AapdaSetu ML model."
         )
 
 
-# Load the model when the router module is imported.
+# Load model when the module is imported.
 load_model()
 
 
@@ -132,7 +134,6 @@ load_model()
 # ============================================================
 
 _RECOMMENDATIONS = {
-
     "Flood": [
         "Monitor official rainfall and flood advisories.",
         "Identify safe evacuation routes and nearby higher ground.",
@@ -174,11 +175,9 @@ _RECOMMENDATIONS = {
 # INPUT VALIDATION
 # ============================================================
 
-def validate_inputs(
-    data: schemas.PredictRequest,
-) -> dict:
+def validate_inputs(data: schemas.PredictRequest) -> dict:
     """
-    Validate environmental inputs before model inference.
+    Validate all environmental input values.
     """
 
     raw_values = {
@@ -226,12 +225,10 @@ def validate_inputs(
 # PREPARE MODEL INPUT
 # ============================================================
 
-def create_model_input(
-    values: dict,
-) -> pd.DataFrame:
+def create_model_input(values: dict) -> pd.DataFrame:
     """
-    Prepare the input DataFrame using the exact feature
-    names and order expected by the trained model.
+    Create the DataFrame using the exact feature names
+    and feature order expected by the trained model.
     """
 
     return pd.DataFrame(
@@ -245,16 +242,14 @@ def create_model_input(
 
 
 # ============================================================
-# RUN ML PREDICTION
+# ML MODEL PREDICTION
 # ============================================================
 
-def get_model_prediction(
-    input_df: pd.DataFrame,
-) -> int:
+def get_model_prediction(input_df: pd.DataFrame) -> int:
     """
-    Run binary classification.
+    Execute binary classification.
 
-    Expected labels:
+    Expected:
         0 = No elevated risk
         1 = Elevated risk
     """
@@ -262,7 +257,6 @@ def get_model_prediction(
     try:
         raw_prediction = _model.predict(input_df)[0]
 
-        # Do not silently convert unexpected values such as 1.5.
         prediction_value = float(raw_prediction)
 
         if not math.isfinite(prediction_value):
@@ -272,7 +266,7 @@ def get_model_prediction(
 
         if prediction_value not in (0.0, 1.0):
             raise ValueError(
-                f"Unexpected binary model output: {raw_prediction}"
+                f"Unexpected model output: {raw_prediction}"
             )
 
         return int(prediction_value)
@@ -284,7 +278,10 @@ def get_model_prediction(
 
         raise HTTPException(
             status_code=500,
-            detail="The machine-learning prediction could not be completed.",
+            detail=(
+                "The machine-learning prediction "
+                "could not be completed."
+            ),
         ) from exc
 
 
@@ -297,12 +294,10 @@ def get_model_confidence(
     prediction: int,
 ) -> Optional[float]:
     """
-    Calculate the probability corresponding to the predicted class.
+    Calculate the probability associated with the predicted class.
 
-    Confidence is returned only if:
-        - The estimator supports predict_proba().
-        - The estimator exposes its class ordering.
-        - A matching probability exists.
+    Confidence is returned only if the model genuinely supports
+    predict_proba() and exposes its class ordering.
 
     No artificial confidence is generated.
     """
@@ -318,17 +313,15 @@ def get_model_confidence(
         return None
 
     try:
-        probabilities = _model.predict_proba(
-            input_df
-        )[0]
+        probabilities = _model.predict_proba(input_df)[0]
 
         class_list = list(classes)
 
-        matching_indices = []
-
-        for index, class_value in enumerate(class_list):
-            if float(class_value) == float(prediction):
-                matching_indices.append(index)
+        matching_indices = [
+            index
+            for index, class_value in enumerate(class_list)
+            if float(class_value) == float(prediction)
+        ]
 
         if len(matching_indices) != 1:
             return None
@@ -361,7 +354,7 @@ def get_model_confidence(
 
 
 # ============================================================
-# ENVIRONMENTAL CATEGORY
+# ENVIRONMENTAL CATEGORY CLASSIFICATION
 # ============================================================
 
 def determine_environmental_category(
@@ -369,30 +362,27 @@ def determine_environmental_category(
     prediction: int,
 ) -> str:
     """
-    Determine the educational environmental category.
+    Assign an educational environmental category.
 
-    CRITICAL CORRECTION:
+    IMPORTANT CORRECTION:
 
-    If the ML model predicts 0, the category MUST be
-    Normal Conditions.
+    If the ML model predicts 0:
+        Always return Normal Conditions.
 
-    Threshold-based categorization is only performed
-    when the ML model predicts 1.
+    If the ML model predicts 1:
+        Use environmental thresholds to assign a category.
 
-    This category is not a separate ML prediction.
+    These thresholds are not a separate ML model and are
+    not scientifically validated disaster forecasts.
     """
 
-    # --------------------------------------------------------
-    # FIX: No elevated risk from the model means no disaster
-    # category should be assigned by the threshold rules.
-    # --------------------------------------------------------
+    # FIX: Never assign Flood, Heatwave or Storm
+    # when the ML model predicts class 0.
 
     if prediction == 0:
         return "Normal Conditions"
 
-    # --------------------------------------------------------
-    # Educational category assignment for positive predictions.
-    # --------------------------------------------------------
+    # Category assignment only for positive ML predictions.
 
     if values["rainfall"] > 100:
         return "Flood"
@@ -407,7 +397,7 @@ def determine_environmental_category(
 
 
 # ============================================================
-# INTERPRETATION
+# RISK INTERPRETATION
 # ============================================================
 
 def generate_interpretation(
@@ -415,15 +405,15 @@ def generate_interpretation(
     disaster_type: str,
 ) -> str:
     """
-    Generate a consistent explanation for the ML result.
+    Generate an explanation consistent with the ML prediction.
     """
 
     if prediction == 0:
         return (
             "The trained machine-learning model did not identify "
             "an elevated-risk pattern from the environmental inputs "
-            "provided. This does not guarantee that conditions are safe. "
-            "Continue monitoring official weather advisories."
+            "provided. This does not guarantee that conditions are "
+            "safe. Continue monitoring official weather advisories."
         )
 
     if disaster_type == "Elevated Environmental Risk":
@@ -431,7 +421,7 @@ def generate_interpretation(
             "The trained machine-learning model identified an "
             "elevated-risk pattern. However, the supplied environmental "
             "inputs did not match one of the application's predefined "
-            "category thresholds."
+            "environmental category thresholds."
         )
 
     return (
@@ -456,7 +446,9 @@ def save_prediction_history(
     confidence: Optional[float],
 ):
     """
-    Save the prediction using the existing PredictionHistory model.
+    Save prediction history using the existing database model.
+
+    Anonymous predictions are saved with user_id=None.
     """
 
     try:
@@ -466,11 +458,9 @@ def save_prediction_history(
                 if current_user is not None
                 else None
             ),
-
             rainfall=values["rainfall"],
             temperature=values["temperature"],
             humidity=values["humidity"],
-
             predicted_label=prediction,
             disaster_type=disaster_type,
             model_confidence=confidence,
@@ -496,7 +486,7 @@ def save_prediction_history(
 
 
 # ============================================================
-# API ENDPOINT
+# PREDICTION API
 # ============================================================
 
 @router.post(
@@ -505,29 +495,32 @@ def save_prediction_history(
 )
 def predict(
     data: schemas.PredictRequest,
-
     db: Session = Depends(get_db),
-
     current_user: models.User = Depends(
         get_current_user_optional
     ),
 ):
     """
-    AapdaSetu AI disaster-risk prediction endpoint.
+    Generate an educational disaster-risk assessment.
 
-    Flow:
-        1. Check model availability.
+    Processing flow:
+
+        1. Check ML model availability.
         2. Validate environmental inputs.
         3. Prepare model features.
         4. Run binary ML prediction.
         5. Calculate genuine model confidence.
-        6. Determine a consistent educational category.
-        7. Generate interpretation and recommendations.
-        8. Save prediction history.
-        9. Return validated response.
+        6. Assign a consistent environmental category.
+        7. Generate interpretation.
+        8. Generate preparedness recommendations.
+        9. Save prediction history.
+        10. Return the validated API response.
     """
 
-    # 1. Model availability
+    # --------------------------------------------------------
+    # 1. Check model availability
+    # --------------------------------------------------------
+
     if _model is None:
         logger.error(
             "Prediction requested while the ML model is unavailable: %s",
@@ -542,39 +535,63 @@ def predict(
             ),
         )
 
-    # 2. Validate inputs
+    # --------------------------------------------------------
+    # 2. Validate input
+    # --------------------------------------------------------
+
     values = validate_inputs(data)
 
-    # 3. Prepare features
+    # --------------------------------------------------------
+    # 3. Prepare model features
+    # --------------------------------------------------------
+
     input_df = create_model_input(values)
 
-    # 4. Actual ML prediction
+    # --------------------------------------------------------
+    # 4. Run actual ML prediction
+    # --------------------------------------------------------
+
     prediction = get_model_prediction(input_df)
 
-    # 5. Genuine model confidence
+    # --------------------------------------------------------
+    # 5. Calculate model confidence
+    # --------------------------------------------------------
+
     confidence = get_model_confidence(
         input_df,
         prediction,
     )
 
-    # 6. Consistent category assignment
+    # --------------------------------------------------------
+    # 6. Determine consistent environmental category
+    # --------------------------------------------------------
+
     disaster_type = determine_environmental_category(
         values,
         prediction,
     )
 
-    # 7. Interpretation
+    # --------------------------------------------------------
+    # 7. Generate risk interpretation
+    # --------------------------------------------------------
+
     risk_interpretation = generate_interpretation(
         prediction,
         disaster_type,
     )
 
-    # 8. Preparedness recommendations
+    # --------------------------------------------------------
+    # 8. Get preparedness recommendations
+    # --------------------------------------------------------
+
     recommended_steps = _RECOMMENDATIONS[
         disaster_type
     ]
 
-    # 9. Save history
+    # --------------------------------------------------------
+    # 9. Save prediction history
+    # --------------------------------------------------------
+
     save_prediction_history(
         db=db,
         current_user=current_user,
@@ -584,7 +601,10 @@ def predict(
         confidence=confidence,
     )
 
-    # 10. API response
+    # --------------------------------------------------------
+    # 10. Return API response
+    # --------------------------------------------------------
+
     return schemas.PredictResponse(
         prediction_label=prediction,
         disaster_type=disaster_type,
