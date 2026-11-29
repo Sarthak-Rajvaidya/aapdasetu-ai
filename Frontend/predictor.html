@@ -1,83 +1,569 @@
+
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Risk Predictor | AapdaSetu AI</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+  <meta name="theme-color" content="#07111f">
+
+  <title>AI Risk Predictor | AapdaSetu AI</title>
+
+  <meta name="description"
+        content="Explore educational disaster-risk assessments using machine learning and environmental conditions.">
+
+  <!-- Bootstrap -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+    rel="stylesheet">
+
+  <!-- Bootstrap Icons -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css"
+    rel="stylesheet">
+
+  <!-- Shared application styles -->
   <link rel="stylesheet" href="css/brand.css">
+
+  <!-- Risk predictor styles -->
+  <link rel="stylesheet" href="css/predictor.css">
+
+  <!-- Application configuration -->
   <script src="assets/config.js"></script>
   <script src="js/api.js"></script>
+
+  <!-- Existing authentication and navigation -->
   <script src="js/auth.js" defer></script>
   <script src="js/toast.js" defer></script>
   <script src="js/nav.js" defer></script>
 </head>
-<body>
-<div id="as-navbar-root"></div>
 
-<section class="as-section">
-  <div class="container" style="max-width: 900px;">
-    <h2 class="fw-bold mb-1"><i class="bi bi-graph-up-arrow me-2"></i>AI Disaster Risk Predictor</h2>
-    <p class="as-muted mb-4">An educational risk assessment from a trained ML model — not an official emergency warning.</p>
+<body class="as-predictor-page">
 
-    <div class="row g-4">
-      <div class="col-lg-5">
-        <div class="as-card p-4">
-          <form id="predictForm">
-            <div class="mb-3">
-              <label class="form-label">Rainfall (mm)</label>
-              <input type="number" step="0.1" min="0" class="form-control" id="rainfall" required>
-            </div>
-            <div class="mb-3">
-              <label class="form-label">Temperature (&deg;C)</label>
-              <input type="number" step="0.1" class="form-control" id="temperature" required>
-            </div>
-            <div class="mb-3">
-              <label class="form-label">Humidity (%)</label>
-              <input type="number" step="0.1" min="0" max="100" class="form-control" id="humidity" required>
-            </div>
-            <button type="submit" class="btn btn-as-primary w-100 py-2" id="predictBtn">Run Prediction</button>
-          </form>
-        </div>
-      </div>
+  <!-- NAVBAR -->
+  <div id="as-navbar-root"></div>
 
-      <div class="col-lg-7">
-        <div id="predictPlaceholder" class="as-card p-4 h-100 d-flex align-items-center justify-content-center text-center as-muted">
-          <div><i class="bi bi-clipboard-data fs-1 d-block mb-2"></i>Enter conditions and run a prediction to see results here.</div>
-        </div>
+  <main>
 
-        <div id="predictResult" class="as-card p-4 d-none">
-          <div class="d-flex justify-content-between align-items-start mb-3">
-            <div>
-              <div class="as-badge-soft mb-2" id="resDisasterType">—</div>
-              <h4 class="fw-bold mb-0" id="resInterpretation">—</h4>
+    <!-- HERO -->
+    <section class="predictor-hero">
+      <div class="container predictor-container">
+
+        <div class="predictor-hero-top">
+
+          <div>
+            <div class="predictor-eyebrow">
+              <span class="predictor-eyebrow-dot"></span>
+              INTELLIGENT RISK ASSESSMENT
             </div>
-            <div class="text-end" id="confidenceBlock" style="display:none;">
-              <div class="fs-4 fw-bold" id="resConfidence">—</div>
-              <div class="small as-muted">Model confidence</div>
-            </div>
+
+            <h1>
+              AI Disaster Risk
+              <span>Predictor</span>
+            </h1>
+
+            <p class="predictor-hero-description">
+              Analyse environmental conditions using a trained
+              machine-learning model and explore educational
+              disaster-risk assessments.
+            </p>
           </div>
 
-          <h6 class="fw-bold mt-3">Recommended Preparedness Steps</h6>
-          <ul id="resSteps" class="small"></ul>
-
-          <div class="alert alert-warning small mb-3">
-            <i class="bi bi-exclamation-triangle me-1"></i>
-            Educational risk assessment — not an official emergency warning. Always follow official advisories.
+          <div class="predictor-hero-icon">
+            <i class="bi bi-graph-up-arrow"></i>
           </div>
 
-          <button class="btn btn-as-dark-outline" id="askAiBtn">
-            <i class="bi bi-stars me-1"></i>Ask AapdaSetu AI: "How should I prepare?"
-          </button>
         </div>
-      </div>
-    </div>
-  </div>
-</section>
 
-<div id="as-footer-root"></div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script src="js/predictor.js"></script>
+        <div class="predictor-disclaimer">
+          <i class="bi bi-info-circle-fill"></i>
+          <span>
+            <strong>Educational assessment only.</strong>
+            Predictions are not official emergency warnings.
+            Always follow government and local-authority advisories.
+          </span>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- MAIN PREDICTOR -->
+    <section class="predictor-main">
+      <div class="container predictor-container">
+
+        <div class="row g-4 align-items-stretch">
+
+          <!-- LEFT: INPUT FORM -->
+          <div class="col-lg-5">
+
+            <section class="predictor-panel input-panel h-100">
+
+              <div class="panel-heading">
+                <div class="panel-heading-icon">
+                  <i class="bi bi-sliders"></i>
+                </div>
+
+                <div>
+                  <span class="panel-kicker">INPUT PARAMETERS</span>
+                  <h2>Environmental conditions</h2>
+                  <p>Enter the conditions you want to assess.</p>
+                </div>
+              </div>
+
+              <form id="predictForm" novalidate>
+
+                <!-- RAINFALL -->
+                <div class="predictor-field-group">
+
+                  <label for="rainfall" class="predictor-label">
+                    <span class="field-icon rainfall-icon">
+                      <i class="bi bi-cloud-rain-heavy"></i>
+                    </span>
+
+                    <span>
+                      <strong>Rainfall</strong>
+                      <small>Amount of precipitation</small>
+                    </span>
+                  </label>
+
+                  <div class="input-with-unit">
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="1000"
+                      class="form-control predictor-input"
+                      id="rainfall"
+                      name="rainfall"
+                      placeholder="e.g. 120"
+                      aria-describedby="rainfallHelp"
+                      required>
+
+                    <span class="input-unit">mm</span>
+                  </div>
+
+                  <div class="field-helper" id="rainfallHelp">
+                    <i class="bi bi-info-circle"></i>
+                    Enter rainfall in millimetres.
+                  </div>
+
+                  <div class="invalid-feedback">
+                    Enter a valid rainfall value between 0 and 1000 mm.
+                  </div>
+
+                </div>
+
+
+                <!-- TEMPERATURE -->
+                <div class="predictor-field-group">
+
+                  <label for="temperature" class="predictor-label">
+                    <span class="field-icon temperature-icon">
+                      <i class="bi bi-thermometer-half"></i>
+                    </span>
+
+                    <span>
+                      <strong>Temperature</strong>
+                      <small>Ambient air temperature</small>
+                    </span>
+                  </label>
+
+                  <div class="input-with-unit">
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="-50"
+                      max="65"
+                      class="form-control predictor-input"
+                      id="temperature"
+                      name="temperature"
+                      placeholder="e.g. 32"
+                      aria-describedby="temperatureHelp"
+                      required>
+
+                    <span class="input-unit">°C</span>
+                  </div>
+
+                  <div class="field-helper" id="temperatureHelp">
+                    <i class="bi bi-info-circle"></i>
+                    Enter temperature in degrees Celsius.
+                  </div>
+
+                  <div class="invalid-feedback">
+                    Enter a valid temperature between -50°C and 65°C.
+                  </div>
+
+                </div>
+
+
+                <!-- HUMIDITY -->
+                <div class="predictor-field-group">
+
+                  <label for="humidity" class="predictor-label">
+                    <span class="field-icon humidity-icon">
+                      <i class="bi bi-droplet-half"></i>
+                    </span>
+
+                    <span>
+                      <strong>Humidity</strong>
+                      <small>Relative atmospheric humidity</small>
+                    </span>
+                  </label>
+
+                  <div class="input-with-unit">
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      class="form-control predictor-input"
+                      id="humidity"
+                      name="humidity"
+                      placeholder="e.g. 75"
+                      aria-describedby="humidityHelp"
+                      required>
+
+                    <span class="input-unit">%</span>
+                  </div>
+
+                  <div class="field-helper" id="humidityHelp">
+                    <i class="bi bi-info-circle"></i>
+                    Enter relative humidity from 0 to 100%.
+                  </div>
+
+                  <div class="invalid-feedback">
+                    Enter a valid humidity between 0 and 100%.
+                  </div>
+
+                </div>
+
+
+                <!-- FORM ACTION -->
+                <div class="predictor-form-actions">
+
+                  <button
+                    type="submit"
+                    class="predictor-submit-btn"
+                    id="predictBtn">
+
+                    <i class="bi bi-stars"></i>
+
+                    <span>Run Risk Assessment</span>
+
+                    <i class="bi bi-arrow-right ms-auto"></i>
+
+                  </button>
+
+                  <p class="form-security-note">
+                    <i class="bi bi-shield-check"></i>
+                    Your inputs are processed for this assessment.
+                  </p>
+
+                </div>
+
+              </form>
+
+            </section>
+
+          </div>
+
+
+          <!-- RIGHT: RESULTS -->
+          <div class="col-lg-7">
+
+            <section class="predictor-panel results-panel h-100">
+
+              <!-- EMPTY STATE -->
+              <div
+                id="predictPlaceholder"
+                class="predictor-placeholder">
+
+                <div class="placeholder-illustration">
+                  <div class="placeholder-orbit orbit-one"></div>
+                  <div class="placeholder-orbit orbit-two"></div>
+
+                  <div class="placeholder-main-icon">
+                    <i class="bi bi-activity"></i>
+                  </div>
+
+                  <span class="placeholder-floating-icon floating-one">
+                    <i class="bi bi-cloud-rain"></i>
+                  </span>
+
+                  <span class="placeholder-floating-icon floating-two">
+                    <i class="bi bi-thermometer-half"></i>
+                  </span>
+                </div>
+
+                <span class="panel-kicker">PREDICTION WORKSPACE</span>
+
+                <h2>Your assessment starts here</h2>
+
+                <p>
+                  Enter rainfall, temperature and humidity
+                  to generate a machine-learning-based
+                  educational risk assessment.
+                </p>
+
+                <div class="placeholder-steps">
+
+                  <div>
+                    <span>01</span>
+                    Enter conditions
+                  </div>
+
+                  <i class="bi bi-arrow-right"></i>
+
+                  <div>
+                    <span>02</span>
+                    Run model
+                  </div>
+
+                  <i class="bi bi-arrow-right"></i>
+
+                  <div>
+                    <span>03</span>
+                    Review result
+                  </div>
+
+                </div>
+
+              </div>
+
+
+              <!-- RESULT -->
+              <div id="predictResult" class="predict-result d-none">
+
+                <div class="result-header">
+
+                  <div>
+                    <span class="panel-kicker">MODEL ASSESSMENT RESULT</span>
+
+                    <div class="result-disaster-badge"
+                         id="resDisasterType">
+                      Assessment
+                    </div>
+
+                    <h2 id="resInterpretation">
+                      Prediction result
+                    </h2>
+                  </div>
+
+                  <div
+                    class="confidence-card"
+                    id="confidenceBlock"
+                    style="display:none;">
+
+                    <span>Model confidence</span>
+
+                    <strong id="resConfidence">—</strong>
+
+                  </div>
+
+                </div>
+
+
+                <!-- RESULT SUMMARY -->
+                <div class="result-summary">
+
+                  <div class="result-summary-icon">
+                    <i class="bi bi-shield-check"></i>
+                  </div>
+
+                  <div>
+                    <strong>Assessment completed</strong>
+                    <p>
+                      Review the model output and the
+                      preparedness information below.
+                    </p>
+                  </div>
+
+                </div>
+
+
+                <!-- ENVIRONMENTAL INPUT SUMMARY -->
+                <div class="result-section">
+
+                  <div class="result-section-heading">
+                    <div>
+                      <span class="panel-kicker">YOUR INPUTS</span>
+                      <h3>Environmental conditions</h3>
+                    </div>
+                  </div>
+
+                  <div class="result-input-grid">
+
+                    <div class="result-input-item">
+                      <span>
+                        <i class="bi bi-cloud-rain"></i>
+                        Rainfall
+                      </span>
+                      <strong id="resultRainfall">—</strong>
+                    </div>
+
+                    <div class="result-input-item">
+                      <span>
+                        <i class="bi bi-thermometer-half"></i>
+                        Temperature
+                      </span>
+                      <strong id="resultTemperature">—</strong>
+                    </div>
+
+                    <div class="result-input-item">
+                      <span>
+                        <i class="bi bi-droplet-half"></i>
+                        Humidity
+                      </span>
+                      <strong id="resultHumidity">—</strong>
+                    </div>
+
+                  </div>
+
+                </div>
+
+
+                <!-- RECOMMENDATIONS -->
+                <div class="result-section">
+
+                  <div class="result-section-heading">
+                    <div>
+                      <span class="panel-kicker">PREPAREDNESS GUIDANCE</span>
+                      <h3>Recommended preparedness steps</h3>
+                    </div>
+
+                    <span class="recommendation-icon">
+                      <i class="bi bi-list-check"></i>
+                    </span>
+                  </div>
+
+                  <ul id="resSteps" class="result-steps"></ul>
+
+                </div>
+
+
+                <!-- SAFETY NOTICE -->
+                <div class="result-safety-notice">
+
+                  <i class="bi bi-exclamation-triangle-fill"></i>
+
+                  <div>
+                    <strong>Important safety notice</strong>
+
+                    <p>
+                      This is an educational machine-learning assessment,
+                      not an official warning or emergency prediction.
+                      Follow official government and local-authority
+                      instructions during real emergencies.
+                    </p>
+                  </div>
+
+                </div>
+
+
+                <!-- AI ASSISTANT -->
+                <button
+                  class="predictor-ai-btn"
+                  id="askAiBtn"
+                  type="button">
+
+                  <span class="ai-btn-icon">
+                    <i class="bi bi-stars"></i>
+                  </span>
+
+                  <span>
+                    <strong>Ask AapdaSetu AI</strong>
+                    <small>Get help understanding preparedness steps</small>
+                  </span>
+
+                  <i class="bi bi-arrow-up-right ms-auto"></i>
+
+                </button>
+
+              </div>
+
+            </section>
+
+          </div>
+
+        </div>
+
+
+        <!-- HOW IT WORKS -->
+        <section class="predictor-how-section">
+
+          <div class="predictor-section-heading">
+            <span class="panel-kicker">THE PROCESS</span>
+            <h2>How the risk assessment works</h2>
+            <p>
+              A simple process connecting environmental inputs
+              with your trained machine-learning model.
+            </p>
+          </div>
+
+          <div class="row g-3">
+
+            <div class="col-md-4">
+              <article class="how-card">
+                <span class="how-number">01</span>
+                <div class="how-icon how-blue">
+                  <i class="bi bi-cloud-sun"></i>
+                </div>
+                <h3>Input conditions</h3>
+                <p>
+                  Provide rainfall, temperature and relative
+                  humidity values.
+                </p>
+              </article>
+            </div>
+
+            <div class="col-md-4">
+              <article class="how-card">
+                <span class="how-number">02</span>
+                <div class="how-icon how-purple">
+                  <i class="bi bi-cpu"></i>
+                </div>
+                <h3>ML processing</h3>
+                <p>
+                  The backend processes the inputs using
+                  the configured trained model.
+                </p>
+              </article>
+            </div>
+
+            <div class="col-md-4">
+              <article class="how-card">
+                <span class="how-number">03</span>
+                <div class="how-icon how-green">
+                  <i class="bi bi-clipboard2-check"></i>
+                </div>
+                <h3>Review assessment</h3>
+                <p>
+                  View the model's result and relevant
+                  educational preparedness guidance.
+                </p>
+              </article>
+            </div>
+
+          </div>
+
+        </section>
+
+      </div>
+    </section>
+
+  </main>
+
+
+  <!-- FOOTER -->
+  <div id="as-footer-root"></div>
+
+
+  <!-- Bootstrap -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Existing prediction logic -->
+  <script src="js/predictor.js"></script>
+
 </body>
 </html>
