@@ -1,11 +1,18 @@
+
 from datetime import datetime
+import math
 from typing import List, Optional, Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import (
+    BaseModel,
+    EmailStr,
+    Field,
+    field_validator,
+)
 
 
 # ============================================================
-# Auth
+# AUTHENTICATION
 # ============================================================
 
 class UserCreate(BaseModel):
@@ -13,15 +20,24 @@ class UserCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=80)
     email: Optional[EmailStr] = None
     age: Optional[int] = Field(None, ge=0, le=120)
+
     role: Literal["student", "elderly"] = "student"
-    password: str = Field(..., min_length=8, max_length=128)
+
+    password: str = Field(
+        ...,
+        min_length=8,
+        max_length=128,
+    )
 
     @field_validator("user_id")
     @classmethod
-    def user_id_no_spaces(cls, v: str) -> str:
-        if " " in v:
+    def user_id_no_spaces(cls, value: str) -> str:
+        value = value.strip()
+
+        if " " in value:
             raise ValueError("user_id cannot contain spaces")
-        return v.lower()
+
+        return value.lower()
 
 
 class UserLogin(BaseModel):
@@ -48,107 +64,260 @@ class UserOut(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    name: Optional[str] = None
+    name: Optional[str] = Field(None, min_length=1, max_length=80)
     age: Optional[int] = Field(None, ge=0, le=120)
     profile_image: Optional[str] = None
 
 
 # ============================================================
-# Courses
+# COURSES
 # ============================================================
 
 class CourseProgressUpdate(BaseModel):
     progress: int = Field(..., ge=0, le=100)
-    viewed_sections: List[str] = []
+
+    viewed_sections: List[str] = Field(
+        default_factory=list
+    )
 
 
 class CourseProgressOut(BaseModel):
     course_slug: str
     progress: int
     completed: bool
-    viewed_sections: List[str]
-
-
-# ============================================================
-# Quiz
-# ============================================================
-
-class QuizAnswer(BaseModel):
-    question_index: int
-    selected_option: int
-
-
-class QuizSubmission(BaseModel):
-    answers: List[QuizAnswer]
-    time_taken_seconds: int = 0
-
-
-class QuizResultOut(BaseModel):
-    score: int
-    correct_count: int
-    total_questions: int
-    weak_topics: List[str]
-    recommended_course: Optional[str] = None
-
-
-# ============================================================
-# Simulations
-# ============================================================
-
-class SimulationDecision(BaseModel):
-    step_id: str
-    option_id: str
-    time_taken_seconds: float = 0
-
-
-class SimulationSubmission(BaseModel):
-    decisions: List[SimulationDecision]
-    total_time_seconds: int = 0
-
-
-class SimulationResultOut(BaseModel):
-    score: int
-    decision_accuracy: int
-    response_time_score: int
-    safety_awareness: int
-    resource_management: int
-    correct_decisions: int
-    total_decisions: int
-    mistakes: List[str]
-    critical_mistake: Optional[str] = None
-    recommended_training: Optional[str] = None
-    ai_feedback: Optional[str] = None
-    new_achievements: List[str] = []
-
-
-# ============================================================
-# Predictor
-# ============================================================
-
-class PredictRequest(BaseModel):
-    rainfall: float = Field(..., ge=0)
-    temperature: float
-    humidity: float = Field(..., ge=0, le=100)
-
-
-class PredictResponse(BaseModel):
-    prediction_label: int
-    disaster_type: str
-    model_confidence: Optional[float] = None
-    risk_interpretation: str
-    recommended_steps: List[str]
-    disclaimer: str = (
-        "Educational risk assessment — not an official emergency warning."
+    viewed_sections: List[str] = Field(
+        default_factory=list
     )
 
 
 # ============================================================
-# AI Assistant
+# QUIZ
+# ============================================================
+
+class QuizAnswer(BaseModel):
+    question_index: int = Field(..., ge=0)
+    selected_option: int = Field(..., ge=0)
+
+
+class QuizSubmission(BaseModel):
+    answers: List[QuizAnswer] = Field(
+        default_factory=list
+    )
+
+    time_taken_seconds: int = Field(
+        default=0,
+        ge=0,
+    )
+
+
+class QuizResultOut(BaseModel):
+    score: int = Field(..., ge=0, le=100)
+    correct_count: int = Field(..., ge=0)
+    total_questions: int = Field(..., ge=0)
+
+    weak_topics: List[str] = Field(
+        default_factory=list
+    )
+
+    recommended_course: Optional[str] = None
+
+
+# ============================================================
+# SIMULATIONS
+# ============================================================
+
+class SimulationDecision(BaseModel):
+    step_id: str = Field(..., min_length=1)
+    option_id: str = Field(..., min_length=1)
+
+    time_taken_seconds: float = Field(
+        default=0,
+        ge=0,
+    )
+
+    @field_validator("time_taken_seconds")
+    @classmethod
+    def validate_decision_time(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError(
+                "time_taken_seconds must be a finite number"
+            )
+
+        return value
+
+
+class SimulationSubmission(BaseModel):
+    decisions: List[SimulationDecision] = Field(
+        default_factory=list
+    )
+
+    total_time_seconds: int = Field(
+        default=0,
+        ge=0,
+    )
+
+
+class SimulationResultOut(BaseModel):
+    score: int = Field(..., ge=0, le=100)
+
+    decision_accuracy: int = Field(
+        ...,
+        ge=0,
+        le=100,
+    )
+
+    response_time_score: int = Field(
+        ...,
+        ge=0,
+        le=100,
+    )
+
+    safety_awareness: int = Field(
+        ...,
+        ge=0,
+        le=100,
+    )
+
+    resource_management: int = Field(
+        ...,
+        ge=0,
+        le=100,
+    )
+
+    correct_decisions: int = Field(..., ge=0)
+    total_decisions: int = Field(..., ge=0)
+
+    mistakes: List[str] = Field(
+        default_factory=list
+    )
+
+    critical_mistake: Optional[str] = None
+    recommended_training: Optional[str] = None
+    ai_feedback: Optional[str] = None
+
+    new_achievements: List[str] = Field(
+        default_factory=list
+    )
+
+
+# ============================================================
+# AI DISASTER RISK PREDICTOR
+# ============================================================
+
+class PredictRequest(BaseModel):
+    """
+    Environmental input values for the trained
+    binary disaster-risk classification model.
+
+    Model features:
+        1. Rainfall
+        2. Temperature
+        3. Humidity
+    """
+
+    rainfall: float = Field(
+        ...,
+        ge=0,
+        le=1000,
+        description="Rainfall in millimetres (0–1000 mm).",
+        examples=[120.0],
+    )
+
+    temperature: float = Field(
+        ...,
+        ge=-50,
+        le=65,
+        description="Ambient temperature in degrees Celsius.",
+        examples=[32.0],
+    )
+
+    humidity: float = Field(
+        ...,
+        ge=0,
+        le=100,
+        description="Relative humidity percentage (0–100%).",
+        examples=[75.0],
+    )
+
+    @field_validator(
+        "rainfall",
+        "temperature",
+        "humidity",
+    )
+    @classmethod
+    def validate_finite_environmental_values(
+        cls,
+        value: float,
+    ) -> float:
+
+        if not math.isfinite(value):
+            raise ValueError(
+                "Environmental values must be finite numbers."
+            )
+
+        return value
+
+
+class PredictResponse(BaseModel):
+    """
+    Response returned by the AapdaSetu ML predictor.
+
+    prediction_label:
+        0 = No elevated risk identified by the model
+        1 = Elevated risk identified by the model
+
+    model_confidence:
+        Probability associated with the predicted class,
+        when the trained estimator supports predict_proba().
+    """
+
+    prediction_label: Literal[0, 1]
+
+    disaster_type: str
+
+    model_confidence: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=1,
+    )
+
+    risk_interpretation: str
+
+    recommended_steps: List[str] = Field(
+        default_factory=list
+    )
+
+    disclaimer: str = (
+        "Educational risk assessment — not an official "
+        "emergency warning. Always follow official "
+        "government and local-authority advisories."
+    )
+
+
+# ============================================================
+# AI ASSISTANT
 # ============================================================
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1, max_length=2000)
+    message: str = Field(
+        ...,
+        min_length=1,
+        max_length=2000,
+    )
+
     session_id: Optional[int] = None
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, value: str) -> str:
+        value = value.strip()
+
+        if not value:
+            raise ValueError(
+                "Message cannot be empty."
+            )
+
+        return value
 
 
 class ChatSourceOut(BaseModel):
@@ -159,12 +328,16 @@ class ChatSourceOut(BaseModel):
 class ChatResponse(BaseModel):
     session_id: int
     reply: str
-    sources: List[ChatSourceOut]
+
+    sources: List[ChatSourceOut] = Field(
+        default_factory=list
+    )
+
     provider: str  # "gemini" | "extractive-fallback"
 
 
 # ============================================================
-# Dashboard
+# DASHBOARD
 # ============================================================
 
 class ReadinessBreakdown(BaseModel):
@@ -182,7 +355,11 @@ class PerformanceTrendPoint(BaseModel):
 
     date: str
     score: int
-    type: Literal["quiz", "simulation"]
+
+    type: Literal[
+        "quiz",
+        "simulation",
+    ]
 
 
 class SimulationCapabilities(BaseModel):
@@ -211,7 +388,7 @@ class ActivityHistoryPoint(BaseModel):
     """
     Daily learning activity used by the dashboard activity heatmap.
 
-    dashboard.py currently returns:
+    Expected structure:
         {
             "date": "...",
             "count": 0
@@ -227,7 +404,11 @@ class RecentActivityItem(BaseModel):
     Recent quiz or simulation activity.
     """
 
-    type: Literal["quiz", "simulation"]
+    type: Literal[
+        "quiz",
+        "simulation",
+    ]
+
     title: str
     score: int
     completed_at: datetime
@@ -241,20 +422,36 @@ class DashboardOut(BaseModel):
     readiness: ReadinessBreakdown
 
     # Course progress
-    course_progress: List[CourseProgressOut]
+    course_progress: List[CourseProgressOut] = Field(
+        default_factory=list
+    )
 
     # Recent attempts
-    recent_simulations: list
-    recent_quizzes: list
+    recent_simulations: list = Field(
+        default_factory=list
+    )
+
+    recent_quizzes: list = Field(
+        default_factory=list
+    )
 
     # Analytics
-    performance_trend: List[PerformanceTrendPoint]
+    performance_trend: List[PerformanceTrendPoint] = Field(
+        default_factory=list
+    )
+
     simulation_capabilities: SimulationCapabilities
+
     capability_scores: CapabilityScores
 
     # Learning activity
-    activity_history: List[ActivityHistoryPoint]
-    recent_activity: List[RecentActivityItem]
+    activity_history: List[ActivityHistoryPoint] = Field(
+        default_factory=list
+    )
+
+    recent_activity: List[RecentActivityItem] = Field(
+        default_factory=list
+    )
 
     # Achievements
     achievements_unlocked: int
