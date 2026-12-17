@@ -81,89 +81,64 @@ _model_load_error = None
 
 def load_model():
     """
-    Load the trained multi-class model.
-
-    The artifact must expose:
-        predict()
-        classes_
-
-    The model is expected to use the three feature
-    columns declared in FEATURE_COLUMNS.
+    Load the trained disaster classification model using Joblib.
     """
 
     global _model, _model_load_error
 
     try:
-        model_path = Path(
-            settings.ML_MODEL_PATH
-        ).expanduser()
+        model_path = Path(settings.ML_MODEL_PATH).expanduser()
 
         if not model_path.is_absolute():
             model_path = (
-                Path(__file__).resolve().parents[2]
-                / model_path
+                Path(__file__).resolve().parents[2] / model_path
             )
 
-        if not model_path.is_file():
+        if not model_path.exists():
             raise FileNotFoundError(
                 f"Model file not found: {model_path}"
             )
 
-        with model_path.open("rb") as model_file:
-            loaded_model = pickle.load(model_file)
+        # Load compressed Joblib model
+        loaded_model = joblib.load(model_path)
 
-        if not callable(
-            getattr(loaded_model, "predict", None)
-        ):
+        if not hasattr(loaded_model, "predict"):
             raise ValueError(
-                "The model does not implement predict()."
+                "Loaded object does not support prediction."
             )
 
-        classes = getattr(
-            loaded_model,
-            "classes_",
-            None,
-        )
-
-        if classes is None:
+        if not hasattr(loaded_model, "classes_"):
             raise ValueError(
-                "The model does not expose classes_."
+                "Loaded model does not contain classes_."
             )
 
-        actual_classes = {
-            str(value).strip()
-            for value in classes
+        model_classes = {
+            str(label) for label in loaded_model.classes_
         }
 
-        if not actual_classes.issubset(
-            SUPPORTED_MODEL_CLASSES
-        ):
+        if not model_classes.issubset(SUPPORTED_MODEL_CLASSES):
             raise ValueError(
-                "Unexpected model classes: "
-                f"{actual_classes}"
+                f"Unsupported model classes: {model_classes}"
             )
 
-        model_features = getattr(
+        feature_names = getattr(
             loaded_model,
             "feature_names_in_",
-            None,
+            None
         )
 
-        if model_features is not None:
-            if list(model_features) != FEATURE_COLUMNS:
+        if feature_names is not None:
+            if list(feature_names) != FEATURE_COLUMNS:
                 raise ValueError(
-                    "Model feature names/order do not match "
-                    f"{FEATURE_COLUMNS}. Found: "
-                    f"{list(model_features)}"
+                    f"Unexpected model features: {list(feature_names)}"
                 )
 
         _model = loaded_model
         _model_load_error = None
 
         logger.info(
-            "AapdaSetu multi-class model loaded. "
-            "Classes: %s",
-            sorted(actual_classes),
+            "AapdaSetu model loaded successfully. Classes: %s",
+            list(loaded_model.classes_)
         )
 
     except Exception as exc:
@@ -173,9 +148,6 @@ def load_model():
         logger.exception(
             "Failed to load AapdaSetu model."
         )
-
-
-load_model()
 
 
 # ============================================================
