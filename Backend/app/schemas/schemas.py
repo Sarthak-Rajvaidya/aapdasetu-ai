@@ -1,7 +1,7 @@
 
 from datetime import datetime
 import math
-from typing import List, Optional, Literal
+from typing import List, Optional, Literal, Dict, Any
 
 from pydantic import (
     BaseModel,
@@ -85,6 +85,7 @@ class CourseProgressOut(BaseModel):
     course_slug: str
     progress: int
     completed: bool
+
     viewed_sections: List[str] = Field(
         default_factory=list
     )
@@ -207,12 +208,16 @@ class SimulationResultOut(BaseModel):
 class PredictRequest(BaseModel):
     """
     Environmental input values for the trained
-    binary disaster-risk classification model.
+    binary environmental risk classification model.
 
     Model features:
         1. Rainfall
         2. Temperature
         3. Humidity
+
+    Important:
+        These inputs do not identify a specific disaster.
+        The model produces a binary classification only.
     """
 
     rainfall: float = Field(
@@ -249,7 +254,6 @@ class PredictRequest(BaseModel):
         cls,
         value: float,
     ) -> float:
-
         if not math.isfinite(value):
             raise ValueError(
                 "Environmental values must be finite numbers."
@@ -258,23 +262,49 @@ class PredictRequest(BaseModel):
         return value
 
 
-
 class PredictResponse(BaseModel):
     """
     Response returned by AapdaSetu AI.
 
-    ML output and environmental reference analysis
-    are deliberately kept separate.
+    The model prediction and environmental reference
+    analysis are deliberately kept separate.
+
+    prediction_label:
+        0 = No elevated-risk pattern identified.
+        1 = Elevated-risk pattern identified.
+
+    model_confidence:
+        Nullable because uncalibrated model probabilities
+        must not be presented as real-world confidence.
     """
 
-    prediction_label: Literal[0, 1]
+    prediction_label: Literal[0, 1] = Field(
+        ...,
+        description=(
+            "Binary model output: 0 means no elevated-risk "
+            "pattern identified; 1 means elevated-risk "
+            "pattern identified."
+        ),
+    )
 
-    disaster_type: str
+    disaster_type: str = Field(
+        ...,
+        description=(
+            "Descriptive classification label. "
+            "The current model does not identify "
+            "specific disaster types."
+        ),
+    )
 
-    # Deliberately nullable.
-    # Raw Random Forest probabilities are not automatically
-    # calibrated real-world probabilities.
-    model_confidence: Optional[float] = None
+    model_confidence: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=1,
+        description=(
+            "Optional model confidence value between 0 and 1. "
+            "Null when a calibrated confidence value is unavailable."
+        ),
+    )
 
     risk_interpretation: str
 
@@ -282,11 +312,11 @@ class PredictResponse(BaseModel):
         default_factory=list
     )
 
-    parameter_analysis: List[dict] = Field(
+    parameter_analysis: List[Dict[str, Any]] = Field(
         default_factory=list
     )
 
-    rainfall_reference: List[dict] = Field(
+    rainfall_reference: List[Dict[str, Any]] = Field(
         default_factory=list
     )
 
@@ -296,7 +326,6 @@ class PredictResponse(BaseModel):
         "forecasting system. Follow government and local "
         "authority advisories."
     )
-
 
 
 # ============================================================
@@ -338,7 +367,7 @@ class ChatResponse(BaseModel):
         default_factory=list
     )
 
-    provider: str  # "gemini" | "extractive-fallback"
+    provider: str
 
 
 # ============================================================
@@ -392,12 +421,6 @@ class CapabilityScores(BaseModel):
 class ActivityHistoryPoint(BaseModel):
     """
     Daily learning activity used by the dashboard activity heatmap.
-
-    Expected structure:
-        {
-            "date": "...",
-            "count": 0
-        }
     """
 
     date: str
