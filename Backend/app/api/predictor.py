@@ -4,30 +4,35 @@
 AAPDASETU AI - MULTI-HAZARD PREDICTOR
 File: Backend/app/api/predictor.py
 
-ML model:
+Trained ML classes:
     Cyclone
     Flood
     No recorded event
 
-The current ML model uses:
+ML features:
     Rainfall
     Temperature
     Humidity
 
-Other hazards are assessed separately using the
-availability of their relevant input measurements.
+Additional contextual screening:
+    Flood
+    Cyclone
+    Earthquake
+    Landslide
+    Heatwave
+    Drought
 
-This is an educational prototype, not an official
-disaster forecasting or warning system.
+Educational prototype only.
+Not an official disaster forecasting or warning system.
 ============================================================
 """
 
 import logging
 import math
-import joblib
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import joblib
 import pandas as pd
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -79,32 +84,41 @@ _model = None
 _model_load_error = None
 
 
-def load_model():
+def load_model() -> None:
     """
-    Load the trained disaster classification model using Joblib.
+    Load the compressed Joblib disaster classification model.
     """
 
     global _model, _model_load_error
 
     try:
-        model_path = Path(settings.ML_MODEL_PATH).expanduser()
+        configured_path = Path(
+            settings.ML_MODEL_PATH
+        ).expanduser()
 
-        if not model_path.is_absolute():
+        if configured_path.is_absolute():
+            model_path = configured_path
+        else:
+            backend_directory = Path(
+                __file__
+            ).resolve().parents[2]
+
             model_path = (
-                Path(__file__).resolve().parents[2] / model_path
-            )
+                backend_directory / configured_path
+            ).resolve()
 
-        if not model_path.exists():
+        if not model_path.is_file():
             raise FileNotFoundError(
                 f"Model file not found: {model_path}"
             )
 
-        # Load compressed Joblib model
         loaded_model = joblib.load(model_path)
 
-        if not hasattr(loaded_model, "predict"):
+        if not callable(
+            getattr(loaded_model, "predict", None)
+        ):
             raise ValueError(
-                "Loaded object does not support prediction."
+                "Loaded model does not support prediction."
             )
 
         if not hasattr(loaded_model, "classes_"):
@@ -113,10 +127,13 @@ def load_model():
             )
 
         model_classes = {
-            str(label) for label in loaded_model.classes_
+            str(label)
+            for label in loaded_model.classes_
         }
 
-        if not model_classes.issubset(SUPPORTED_MODEL_CLASSES):
+        if not model_classes.issubset(
+            SUPPORTED_MODEL_CLASSES
+        ):
             raise ValueError(
                 f"Unsupported model classes: {model_classes}"
             )
@@ -124,21 +141,24 @@ def load_model():
         feature_names = getattr(
             loaded_model,
             "feature_names_in_",
-            None
+            None,
         )
 
         if feature_names is not None:
             if list(feature_names) != FEATURE_COLUMNS:
                 raise ValueError(
-                    f"Unexpected model features: {list(feature_names)}"
+                    "Model feature order does not match "
+                    f"the API input: {list(feature_names)}"
                 )
 
         _model = loaded_model
         _model_load_error = None
 
         logger.info(
-            "AapdaSetu model loaded successfully. Classes: %s",
-            list(loaded_model.classes_)
+            "AapdaSetu model loaded successfully. "
+            "Path: %s | Classes: %s",
+            model_path,
+            list(loaded_model.classes_),
         )
 
     except Exception as exc:
@@ -148,9 +168,13 @@ def load_model():
         logger.exception(
             "Failed to load AapdaSetu model."
         )
-        
-        # Load the model automatically when this module is imported.
-        load_model()
+
+
+# IMPORTANT:
+# This call must be outside the function and outside the except block.
+# It loads the model automatically when this module is imported.
+
+load_model()
 
 
 # ============================================================
@@ -196,8 +220,7 @@ def validate_inputs(
     data: schemas.PredictRequest,
 ) -> Dict[str, float]:
     """
-    Validate the three mandatory ML inputs.
-    Additional optional fields are validated by Pydantic.
+    Validate the three mandatory ML input measurements.
     """
 
     raw_values = {
@@ -209,8 +232,10 @@ def validate_inputs(
     validated = {}
 
     for field, value in raw_values.items():
+
         try:
             number = float(value)
+
         except (TypeError, ValueError):
             raise HTTPException(
                 status_code=422,
@@ -247,8 +272,7 @@ def create_model_input(
     values: Dict[str, float],
 ) -> pd.DataFrame:
     """
-    Create a DataFrame with the exact feature names
-    and order used during model training.
+    Create model input using the exact training feature names.
     """
 
     return pd.DataFrame(
@@ -269,16 +293,19 @@ def get_model_prediction(
     input_df: pd.DataFrame,
 ) -> str:
     """
-    Return the actual string class from the model.
-
-    Expected:
-        Cyclone
-        Flood
-        No recorded event
+    Return the trained model's actual string classification.
     """
 
+    if _model is None:
+        raise HTTPException(
+            status_code=503,
+            detail="The ML model is unavailable.",
+        )
+
     try:
-        raw_prediction = _model.predict(input_df)[0]
+        raw_prediction = _model.predict(
+            input_df
+        )[0]
 
         prediction = str(
             raw_prediction
@@ -306,7 +333,7 @@ def get_model_prediction(
 
 
 # ============================================================
-# MODEL PROBABILITY
+# MODEL CONFIDENCE
 # ============================================================
 
 def get_model_confidence(
@@ -314,13 +341,8 @@ def get_model_confidence(
     prediction: str,
 ) -> Optional[float]:
     """
-    The current model has not been confirmed as calibrated.
-
-    Therefore, do not present predict_proba() as a reliable
-    real-world probability or calibrated confidence.
-
-    Return None until a calibration procedure has been
-    performed and evaluated.
+    Do not present uncalibrated model probabilities as
+    reliable real-world confidence.
     """
 
     return None
@@ -334,10 +356,10 @@ def get_legacy_prediction_label(
     prediction: str,
 ) -> int:
     """
-    Preserve the old API and database numeric field.
+    Preserve the existing numeric API/database field.
 
     0 = No recorded event
-    1 = A recorded disaster class was selected
+    1 = A disaster class was selected
     """
 
     if prediction == "No recorded event":
@@ -374,7 +396,7 @@ def generate_interpretation(
 
 
 # ============================================================
-# HAZARD ASSESSMENT HELPERS
+# HAZARD ASSESSMENT HELPER
 # ============================================================
 
 def make_assessment(
@@ -387,6 +409,7 @@ def make_assessment(
     if available:
         status = "Screening data available"
         level = "Requires local validation"
+
     else:
         status = "Insufficient data"
         level = "Not assessed"
@@ -401,16 +424,14 @@ def make_assessment(
     )
 
 
+# ============================================================
+# SIX-HAZARD CONTEXTUAL SCREENING
+# ============================================================
+
 def generate_hazard_screening(
     data: schemas.PredictRequest,
     model_prediction: str,
 ) -> schemas.HazardScreening:
-    """
-    Generate six separate hazard assessments.
-
-    This function does not invent probabilities or
-    claim that the untrained hazards have ML predictions.
-    """
 
     hazards = []
 
@@ -442,17 +463,17 @@ def generate_hazard_screening(
         flood_basis = (
             "Additional flood-related measurements supplied: "
             + ", ".join(flood_inputs)
-            + f". Rainfall accumulation supplied: {data.rainfall} mm."
+            + f". Rainfall accumulation: {data.rainfall} mm."
         )
 
         flood_message = (
             "Flood-related observations are available for "
             "contextual screening. River gauge datum, rainfall "
             "period, catchment conditions and local flood "
-            "thresholds are required for a meaningful risk level. "
-            "The ML model's Flood class is a historical-data "
-            "classification, not a flood warning."
+            "thresholds are required for meaningful risk "
+            "assessment. The ML Flood class is not a warning."
         )
+
     else:
         flood_basis = (
             "Only general rainfall, temperature and humidity "
@@ -461,8 +482,8 @@ def generate_hazard_screening(
 
         flood_message = (
             "Provide rainfall accumulation duration, river level "
-            "or soil moisture for a more informative flood "
-            "screening. Rainfall alone cannot establish flood risk."
+            "or soil moisture for more informative flood screening. "
+            "Rainfall alone cannot establish flood risk."
         )
 
     hazards.append(
@@ -507,12 +528,16 @@ def generate_hazard_screening(
         and data.atmospheric_pressure_hpa is not None
     )
 
-    if cyclone_available:
-        cyclone_basis = (
-            "Wind and pressure observations supplied. "
-            + "; ".join(cyclone_inputs)
+    cyclone_basis = (
+        "Wind and pressure observations supplied. "
+        + (
+            "; ".join(cyclone_inputs)
+            if cyclone_inputs
+            else "No cyclone-related measurements supplied."
         )
+    )
 
+    if cyclone_available:
         cyclone_message = (
             "Wind and atmospheric pressure measurements are "
             "available for contextual screening. Cyclone "
@@ -520,21 +545,13 @@ def generate_hazard_screening(
             "meteorological observations, storm location, "
             "movement and time-series data."
         )
-    else:
-        cyclone_basis = (
-            "Supplied cyclone-related measurements: "
-            + (
-                "; ".join(cyclone_inputs)
-                if cyclone_inputs
-                else "none"
-            )
-        )
 
+    else:
         cyclone_message = (
             "Wind speed and atmospheric pressure are both "
-            "needed for this prototype's basic cyclone "
-            "screening. Sea surface temperature and coastal "
-            "distance provide additional context."
+            "needed for this prototype's basic cyclone screening. "
+            "Sea surface temperature and coastal distance "
+            "provide additional context."
         )
 
     hazards.append(
@@ -587,12 +604,16 @@ def generate_hazard_screening(
         )
     )
 
-    if earthquake_available:
-        earthquake_basis = (
-            "Observed seismic measurements: "
-            + "; ".join(seismic_inputs)
+    earthquake_basis = (
+        "Supplied seismic measurements: "
+        + (
+            "; ".join(seismic_inputs)
+            if seismic_inputs
+            else "none"
         )
+    )
 
+    if earthquake_available:
         earthquake_message = (
             "Seismic event and/or ground-motion measurements "
             "are available for preliminary impact screening. "
@@ -601,16 +622,8 @@ def generate_hazard_screening(
             "soil, building vulnerability and authoritative "
             "seismic information."
         )
-    else:
-        earthquake_basis = (
-            "Supplied seismic measurements: "
-            + (
-                "; ".join(seismic_inputs)
-                if seismic_inputs
-                else "none"
-            )
-        )
 
+    else:
         earthquake_message = (
             "Provide an observed event magnitude and at least "
             "one of PGA, PGV or epicentral distance for "
@@ -654,28 +667,24 @@ def generate_hazard_screening(
         and data.antecedent_rainfall_mm is not None
     )
 
-    if landslide_available:
-        landslide_basis = (
-            "Terrain and prior rainfall observations: "
-            + "; ".join(landslide_inputs)
+    landslide_basis = (
+        "Supplied landslide-related measurements: "
+        + (
+            "; ".join(landslide_inputs)
+            if landslide_inputs
+            else "none"
         )
+    )
 
+    if landslide_available:
         landslide_message = (
             "Slope and antecedent rainfall observations are "
             "available for contextual landslide screening. "
             "Geology, drainage, land cover and locally validated "
             "rainfall thresholds are still required."
         )
-    else:
-        landslide_basis = (
-            "Supplied landslide-related measurements: "
-            + (
-                "; ".join(landslide_inputs)
-                if landslide_inputs
-                else "none"
-            )
-        )
 
+    else:
         landslide_message = (
             "Provide both slope angle and antecedent rainfall "
             "for the prototype's basic landslide screening. "
@@ -714,6 +723,7 @@ def generate_hazard_screening(
             "Official heatwave classification requires the "
             "applicable regional and seasonal criteria."
         )
+
     else:
         heatwave_basis = (
             "Maximum temperature and/or consecutive hot-day "
@@ -758,6 +768,7 @@ def generate_hazard_screening(
             "reference period, regional normal and longer-term "
             "observations."
         )
+
     else:
         drought_basis = (
             "Rainfall deficit and/or soil moisture information "
@@ -780,7 +791,7 @@ def generate_hazard_screening(
     )
 
     # --------------------------------------------------------
-    # CONTEXTUAL ALERTS
+    # CONTEXTUAL MODEL ALERTS
     # --------------------------------------------------------
 
     alerts = []
@@ -814,11 +825,14 @@ def generate_hazard_screening(
         )
 
     assessed_count = sum(
-        1 for item in hazards
+        1
+        for item in hazards
         if item.assessment_available
     )
 
-    insufficient_count = len(hazards) - assessed_count
+    insufficient_count = (
+        len(hazards) - assessed_count
+    )
 
     return schemas.HazardScreening(
         assessment_type="Multi-hazard contextual screening",
@@ -910,11 +924,6 @@ def generate_parameter_analysis(
 def generate_rainfall_reference(
     data: schemas.PredictRequest,
 ) -> list:
-    """
-    Return the supplied rainfall measurement transparently.
-
-    No universal flood-risk threshold is inferred here.
-    """
 
     return [
         {
@@ -949,12 +958,9 @@ def save_prediction_history(
     prediction_label: int,
     disaster_type: str,
     confidence: Optional[float],
-):
+) -> None:
     """
-    Preserve the existing PredictionHistory table structure.
-
-    The database receives the legacy integer label.
-    The multi-class string is stored in disaster_type.
+    Save prediction using the existing PredictionHistory model.
     """
 
     try:
@@ -1007,13 +1013,11 @@ def predict(
     ),
 ):
     """
-    Generate a multi-class model result and six separate
-    contextual hazard assessments.
+    Generate an ML classification and six contextual
+    hazard assessments.
     """
 
-    # --------------------------------------------------------
-    # 1. MODEL AVAILABILITY
-    # --------------------------------------------------------
+    # 1. Check model availability.
 
     if _model is None:
         logger.error(
@@ -1029,63 +1033,47 @@ def predict(
             ),
         )
 
-    # --------------------------------------------------------
-    # 2. VALIDATE INPUTS
-    # --------------------------------------------------------
+    # 2. Validate mandatory model inputs.
 
     values = validate_inputs(data)
 
-    # --------------------------------------------------------
-    # 3. PREPARE MODEL INPUT
-    # --------------------------------------------------------
+    # 3. Prepare input DataFrame.
 
     input_df = create_model_input(values)
 
-    # --------------------------------------------------------
-    # 4. MULTI-CLASS PREDICTION
-    # --------------------------------------------------------
+    # 4. Run trained model.
 
     model_prediction = get_model_prediction(
         input_df
     )
 
-    # --------------------------------------------------------
-    # 5. LEGACY NUMERIC LABEL
-    # --------------------------------------------------------
+    # 5. Preserve legacy numeric label.
 
     prediction_label = get_legacy_prediction_label(
         model_prediction
     )
 
-    # --------------------------------------------------------
-    # 6. CONFIDENCE
-    # --------------------------------------------------------
+    # 6. Confidence remains unavailable until calibrated.
 
     confidence = get_model_confidence(
         input_df,
         model_prediction,
     )
 
-    # --------------------------------------------------------
-    # 7. GENERAL INTERPRETATION
-    # --------------------------------------------------------
+    # 7. Generate interpretation.
 
     risk_interpretation = generate_interpretation(
         model_prediction
     )
 
-    # --------------------------------------------------------
-    # 8. HAZARD SCREENING
-    # --------------------------------------------------------
+    # 8. Generate six-hazard screening.
 
     hazard_screening = generate_hazard_screening(
         data,
         model_prediction,
     )
 
-    # --------------------------------------------------------
-    # 9. RECOMMENDATIONS
-    # --------------------------------------------------------
+    # 9. Recommendations.
 
     recommended_steps = _RECOMMENDATIONS.get(
         model_prediction,
@@ -1094,9 +1082,7 @@ def predict(
         ],
     )
 
-    # --------------------------------------------------------
-    # 10. PARAMETER ANALYSIS
-    # --------------------------------------------------------
+    # 10. Parameter analysis.
 
     parameter_analysis = generate_parameter_analysis(
         data
@@ -1106,9 +1092,7 @@ def predict(
         data
     )
 
-    # --------------------------------------------------------
-    # 11. DATABASE HISTORY
-    # --------------------------------------------------------
+    # 11. Save database history.
 
     save_prediction_history(
         db=db,
@@ -1119,9 +1103,7 @@ def predict(
         confidence=confidence,
     )
 
-    # --------------------------------------------------------
-    # 12. RESPONSE
-    # --------------------------------------------------------
+    # 12. Return response.
 
     return schemas.PredictResponse(
         prediction_label=prediction_label,
