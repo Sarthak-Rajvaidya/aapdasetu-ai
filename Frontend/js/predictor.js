@@ -6,30 +6,35 @@
    API:
    POST /api/predict
 
-   Currently supported model inputs:
+   Current ML model features:
    - rainfall
    - temperature
    - humidity
 
-   Rainfall duration is collected by the frontend for context.
-   It will become a model input after the backend schema and
-   training pipeline are updated.
+   Rainfall duration:
+   - Collected as contextual information.
+   - Not currently used as an ML model feature.
 
+   Important:
+   - Binary environmental-risk classification only.
+   - No disaster-specific prediction.
+   - No uncalibrated confidence percentages.
    ============================================================ */
 
 "use strict";
 
 
 /* ============================================================
-   STATE
+   1. APPLICATION STATE
    ============================================================ */
 
 let _lastPrediction = null;
 let _isPredicting = false;
+let _originalButtonMarkup = null;
 
 
 /* ============================================================
-   DOM REFERENCES
+   2. DOM REFERENCES
    ============================================================ */
 
 const predictorElements = {
@@ -52,7 +57,6 @@ const predictorElements = {
   confidence: document.getElementById("resConfidence"),
 
   recommendedSteps: document.getElementById("resSteps"),
-
   parameterAnalysis: document.getElementById("resParameterAnalysis"),
 
   askAiButton: document.getElementById("askAiBtn"),
@@ -60,12 +64,14 @@ const predictorElements = {
   resultRainfall: document.getElementById("resultRainfall"),
   resultRainfallDuration: document.getElementById("resultRainfallDuration"),
   resultTemperature: document.getElementById("resultTemperature"),
-  resultHumidity: document.getElementById("resultHumidity")
+  resultHumidity: document.getElementById("resultHumidity"),
+
+  assessmentTime: document.getElementById("resAssessmentTime")
 };
 
 
 /* ============================================================
-   CONFIGURATION
+   3. CONFIGURATION
    ============================================================ */
 
 const PREDICTOR_CONFIG = {
@@ -98,21 +104,15 @@ const PREDICTOR_CONFIG = {
 
 
 /* ============================================================
-   INITIALIZATION
+   4. INITIALIZATION
    ============================================================ */
 
 document.addEventListener("DOMContentLoaded", initializePredictor);
 
 
 function initializePredictor() {
-  if (!predictorElements.form) {
-    console.error(
-      "[AapdaSetu Predictor] Prediction form was not found."
-    );
-    return;
-  }
-
-  const requiredElements = [
+  const elements = [
+    predictorElements.form,
     predictorElements.rainfall,
     predictorElements.rainfallDuration,
     predictorElements.temperature,
@@ -120,12 +120,15 @@ function initializePredictor() {
     predictorElements.button
   ];
 
-  if (requiredElements.some(element => !element)) {
+  if (elements.some(element => !element)) {
     console.error(
-      "[AapdaSetu Predictor] Required form elements are missing."
+      "[AapdaSetu Predictor] Required HTML elements are missing."
     );
     return;
   }
+
+  // Preserve the original button design.
+  _originalButtonMarkup = predictorElements.button.innerHTML;
 
   predictorElements.form.addEventListener(
     "submit",
@@ -156,7 +159,7 @@ function initializePredictor() {
 
 
 /* ============================================================
-   INPUT COLLECTION
+   5. INPUT COLLECTION
    ============================================================ */
 
 function getInputValues() {
@@ -173,8 +176,28 @@ function getInputValues() {
 }
 
 
+function getSelectedDurationLabel() {
+  const select = predictorElements.rainfallDuration;
+
+  if (!select) return "Not specified";
+
+  const selectedOption =
+    select.options[select.selectedIndex];
+
+  if (selectedOption && selectedOption.textContent.trim()) {
+    return selectedOption.textContent.trim();
+  }
+
+  const value = select.value;
+
+  return value
+    ? `Last ${value} hours`
+    : "Not specified";
+}
+
+
 /* ============================================================
-   NUMERIC INPUT VALIDATION
+   6. NUMERIC VALIDATION
    ============================================================ */
 
 function validateInput(field, rawValue) {
@@ -199,8 +222,7 @@ function validateInput(field, rawValue) {
   if (!Number.isFinite(value)) {
     return {
       valid: false,
-      message:
-        `Enter a valid ${config.label.toLowerCase()} value.`
+      message: `Enter a valid ${config.label.toLowerCase()} value.`
     };
   }
 
@@ -221,7 +243,7 @@ function validateInput(field, rawValue) {
 
 
 /* ============================================================
-   RAINFALL DURATION VALIDATION
+   7. RAINFALL DURATION VALIDATION
    ============================================================ */
 
 function validateRainfallDuration(rawValue) {
@@ -250,7 +272,7 @@ function validateRainfallDuration(rawValue) {
 
 
 /* ============================================================
-   FORM VALIDATION
+   8. FORM VALIDATION
    ============================================================ */
 
 function validateForm() {
@@ -283,36 +305,28 @@ function validateForm() {
     }
   });
 
-
-  // Validate rainfall duration.
-
   const durationResult =
     validateRainfallDuration(values.rainfallDuration);
+
+  const durationElement =
+    predictorElements.rainfallDuration;
 
   if (!durationResult.valid) {
     isValid = false;
 
-    predictorElements.rainfallDuration.setCustomValidity(
+    durationElement.setCustomValidity(
       durationResult.message
     );
 
-    predictorElements.rainfallDuration.classList.add(
-      "is-invalid"
-    );
+    durationElement.classList.add("is-invalid");
 
     if (!firstInvalidField) {
-      firstInvalidField =
-        predictorElements.rainfallDuration;
+      firstInvalidField = durationElement;
     }
-
   } else {
-    predictorElements.rainfallDuration.setCustomValidity("");
-
-    predictorElements.rainfallDuration.classList.remove(
-      "is-invalid"
-    );
+    durationElement.setCustomValidity("");
+    durationElement.classList.remove("is-invalid");
   }
-
 
   if (!isValid && firstInvalidField) {
     firstInvalidField.reportValidity();
@@ -329,7 +343,7 @@ function validateForm() {
 
 
 /* ============================================================
-   INPUT CHANGE HANDLER
+   9. INPUT CHANGE HANDLER
    ============================================================ */
 
 function handleInputChange(event) {
@@ -352,7 +366,7 @@ function handleInputChange(event) {
 
 
 /* ============================================================
-   PREDICTION SUBMISSION
+   10. PREDICTION SUBMISSION
    ============================================================ */
 
 async function handlePrediction(event) {
@@ -376,7 +390,6 @@ async function handlePrediction(event) {
   const rainfallDuration =
     validateRainfallDuration(values.rainfallDuration);
 
-
   if (
     !rainfall.valid ||
     !temperature.valid ||
@@ -386,12 +399,11 @@ async function handlePrediction(event) {
     return;
   }
 
-
   /*
-   * IMPORTANT:
-   * The current backend schema accepts only these three
-   * model features. Do not send rainfall_duration_hours
-   * until the backend schema is updated.
+   * Only three features are currently accepted
+   * by the backend prediction schema.
+   *
+   * Do not send rainfall_duration_hours yet.
    */
 
   const payload = {
@@ -400,16 +412,22 @@ async function handlePrediction(event) {
     humidity: humidity.value
   };
 
-
-  // Keep duration as contextual frontend information.
+  /*
+   * Keep the measurement duration for display only.
+   * It is not used by the current ML model.
+   */
 
   const displayInputs = {
     rainfall: rainfall.value,
+
     rainfallDuration: rainfallDuration.value,
+
+    rainfallDurationLabel: getSelectedDurationLabel(),
+
     temperature: temperature.value,
+
     humidity: humidity.value
   };
-
 
   setLoadingState(true);
 
@@ -433,8 +451,9 @@ async function handlePrediction(event) {
     renderPrediction(result, displayInputs);
 
     _lastPrediction = {
-      result: result,
-      inputs: displayInputs
+      result,
+      inputs: displayInputs,
+      timestamp: new Date()
     };
 
     showNotification(
@@ -460,7 +479,7 @@ async function handlePrediction(event) {
 
 
 /* ============================================================
-   RESPONSE VALIDATION
+   11. API RESPONSE VALIDATION
    ============================================================ */
 
 function validatePredictionResponse(result) {
@@ -471,6 +490,12 @@ function validatePredictionResponse(result) {
   ) {
     throw new Error(
       "The prediction service returned an invalid response."
+    );
+  }
+
+  if (![0, 1].includes(Number(result.prediction_label))) {
+    throw new Error(
+      "The model returned an invalid binary prediction label."
     );
   }
 
@@ -521,15 +546,6 @@ function validatePredictionResponse(result) {
   }
 
   if (
-    result.prediction_label !== undefined &&
-    ![0, 1].includes(Number(result.prediction_label))
-  ) {
-    throw new Error(
-      "The model returned an invalid prediction label."
-    );
-  }
-
-  if (
     result.parameter_analysis !== undefined &&
     !Array.isArray(result.parameter_analysis)
   ) {
@@ -537,36 +553,69 @@ function validatePredictionResponse(result) {
       "The model returned invalid parameter analysis."
     );
   }
+
+  if (
+    result.rainfall_reference !== undefined &&
+    !Array.isArray(result.rainfall_reference)
+  ) {
+    throw new Error(
+      "The model returned invalid rainfall reference information."
+    );
+  }
 }
 
 
 /* ============================================================
-   PREDICTION RENDERING
+   12. MAIN RESULT RENDERING
    ============================================================ */
 
 function renderPrediction(result, inputs) {
   renderBasicResult(result);
 
-  renderConfidence(result.model_confidence);
+  renderConfidence(result);
 
   renderRecommendedSteps(result.recommended_steps);
 
   renderInputSummary(inputs);
 
-  renderParameterAnalysis(result.parameter_analysis);
+  renderParameterAnalysis(
+    result.parameter_analysis,
+    inputs
+  );
+
+  renderAssessmentTimestamp();
 
   showResultPanel();
 }
 
 
 /* ============================================================
-   BASIC RESULT
+   13. CLASSIFICATION LABEL
    ============================================================ */
 
+function getSafeAssessmentLabel(result) {
+  const label = Number(result.prediction_label);
+
+  if (label === 0) {
+    return "No Elevated-Risk Pattern Identified";
+  }
+
+  if (label === 1) {
+    return "Elevated-Risk Pattern Identified";
+  }
+
+  return "Model Assessment Unavailable";
+}
+
+
 function renderBasicResult(result) {
+  const label = getSafeAssessmentLabel(result);
+
   if (predictorElements.disasterType) {
-    predictorElements.disasterType.textContent =
-      getSafeAssessmentLabel(result);
+    predictorElements.disasterType.textContent = label;
+
+    predictorElements.disasterType.dataset.prediction =
+      String(result.prediction_label);
   }
 
   if (predictorElements.interpretation) {
@@ -576,74 +625,54 @@ function renderBasicResult(result) {
 }
 
 
-/*
- * The existing model is a binary environmental-risk classifier.
- * Avoid displaying "Normal Conditions" for class 0 because
- * it could incorrectly imply that conditions are safe.
- */
-
-function getSafeAssessmentLabel(result) {
-  const label = result.prediction_label;
-
-  if (Number(label) === 0) {
-    return "No Elevated-Risk Pattern Identified";
-  }
-
-  if (Number(label) === 1) {
-    return "Elevated-Risk Pattern Identified";
-  }
-
-  const originalLabel =
-    String(result.disaster_type || "").trim();
-
-  if (originalLabel.toLowerCase() === "normal conditions") {
-    return "No Elevated-Risk Pattern Identified";
-  }
-
-  return originalLabel || "Model Assessment";
-}
-
-
 /* ============================================================
-   CONFIDENCE DISPLAY
+   14. MODEL CONFIDENCE
    ============================================================ */
 
-function renderConfidence(confidence) {
+/*
+ * A numerical predict_proba output is not automatically
+ * a calibrated real-world probability.
+ *
+ * Display a percentage only if the backend explicitly
+ * confirms that the probability is calibrated.
+ */
+
+function renderConfidence(result) {
   const block = predictorElements.confidenceBlock;
   const value = predictorElements.confidence;
 
   if (!block || !value) return;
 
-  if (
-    confidence === null ||
-    confidence === undefined
-  ) {
-    block.style.display = "none";
-    value.textContent = "—";
-    return;
-  }
+  const calibrated =
+    result.confidence_calibrated === true;
 
-  const numericConfidence = Number(confidence);
+  const confidence = Number(result.model_confidence);
 
   if (
-    !Number.isFinite(numericConfidence) ||
-    numericConfidence < 0 ||
-    numericConfidence > 1
+    !calibrated ||
+    result.model_confidence === null ||
+    result.model_confidence === undefined ||
+    !Number.isFinite(confidence) ||
+    confidence < 0 ||
+    confidence > 1
   ) {
-    block.style.display = "none";
-    value.textContent = "—";
+    block.style.display = "";
+
+    value.textContent =
+      "Unavailable — calibration pending";
+
     return;
   }
 
   block.style.display = "";
 
   value.textContent =
-    `${Math.round(numericConfidence * 100)}%`;
+    `${(confidence * 100).toFixed(1)}%`;
 }
 
 
 /* ============================================================
-   RECOMMENDED PREPAREDNESS STEPS
+   15. RECOMMENDED PREPAREDNESS STEPS
    ============================================================ */
 
 function renderRecommendedSteps(steps) {
@@ -653,17 +682,20 @@ function renderRecommendedSteps(steps) {
 
   list.replaceChildren();
 
-  if (!steps.length) {
+  if (!Array.isArray(steps) || steps.length === 0) {
     const item = document.createElement("li");
 
     item.textContent =
       "Continue monitoring official weather and disaster-management advisories.";
 
     list.appendChild(item);
+
     return;
   }
 
   steps.forEach(step => {
+    if (typeof step !== "string") return;
+
     const item = document.createElement("li");
 
     item.textContent = step;
@@ -674,13 +706,18 @@ function renderRecommendedSteps(steps) {
 
 
 /* ============================================================
-   PARAMETER ANALYSIS
+   16. PARAMETER ANALYSIS
    ============================================================ */
 
-function renderParameterAnalysis(analysis) {
+function renderParameterAnalysis(analysis, inputs) {
   const container = predictorElements.parameterAnalysis;
 
-  if (!container) return;
+  if (!container) {
+    console.warn(
+      "[AapdaSetu Predictor] Parameter analysis container not found."
+    );
+    return;
+  }
 
   container.replaceChildren();
 
@@ -693,74 +730,116 @@ function renderParameterAnalysis(analysis) {
       "Parameter-level analysis is not available in this response.";
 
     container.appendChild(message);
-    return;
-  }
 
-  analysis.forEach(parameter => {
-    if (!parameter || typeof parameter !== "object") {
-      return;
-    }
+  } else {
+    analysis.forEach(parameter => {
+      if (!parameter || typeof parameter !== "object") {
+        return;
+      }
 
-    const card = document.createElement("article");
+      const card = document.createElement("article");
 
-    card.className = "parameter-analysis-item";
+      card.className = "parameter-analysis-item";
 
-    const heading = document.createElement("div");
+      const heading = document.createElement("div");
 
-    heading.className = "parameter-analysis-heading";
+      heading.className = "parameter-analysis-heading";
 
-    const name = document.createElement("strong");
+      const name = document.createElement("strong");
 
-    name.textContent =
-      String(parameter.parameter || "Environmental parameter");
+      name.textContent =
+        String(
+          parameter.parameter ||
+          "Environmental parameter"
+        );
 
-    const status = document.createElement("span");
+      const status = document.createElement("span");
 
-    status.className = "parameter-analysis-status";
+      status.className = "parameter-analysis-status";
 
-    status.textContent =
-      String(parameter.status || "Informational");
+      status.textContent =
+        String(parameter.status || "Informational");
 
-    heading.append(name, status);
+      heading.append(name, status);
 
-    const value = document.createElement("div");
+      const value = document.createElement("div");
 
-    value.className = "parameter-analysis-value";
+      value.className = "parameter-analysis-value";
 
-    const rawValue = parameter.value;
+      if (
+        parameter.value !== undefined &&
+        parameter.value !== null
+      ) {
+        const unit = parameter.unit
+          ? ` ${parameter.unit}`
+          : "";
 
-    if (
-      rawValue !== undefined &&
-      rawValue !== null
-    ) {
-      const unit = parameter.unit
-        ? ` ${parameter.unit}`
-        : "";
+        value.textContent =
+          `${formatNumber(parameter.value)}${unit}`;
 
-      value.textContent = `${rawValue}${unit}`;
-    } else {
-      value.textContent = "Value unavailable";
-    }
+      } else {
+        value.textContent = "Value unavailable";
+      }
 
-    const explanation = document.createElement("p");
+      const explanation = document.createElement("p");
 
-    explanation.className = "parameter-analysis-description";
+      explanation.className =
+        "parameter-analysis-description";
 
-    explanation.textContent =
-      String(
-        parameter.interpretation ||
-        "No additional interpretation is available."
+      explanation.textContent =
+        String(
+          parameter.interpretation ||
+          "No additional interpretation is available."
+        );
+
+      card.append(
+        heading,
+        value,
+        explanation
       );
 
-    card.append(heading, value, explanation);
+      container.appendChild(card);
+    });
+  }
 
-    container.appendChild(card);
-  });
+  // Add rainfall duration as contextual information.
+  // It is not a feature used by the current model.
+
+  renderDurationContext(container, inputs);
 }
 
 
 /* ============================================================
-   ENVIRONMENTAL INPUT SUMMARY
+   17. RAINFALL DURATION CONTEXT
+   ============================================================ */
+
+function renderDurationContext(container, inputs) {
+  if (!container || !inputs) return;
+
+  const note = document.createElement("div");
+
+  note.className = "parameter-analysis-note";
+
+  const heading = document.createElement("strong");
+
+  heading.textContent = "Rainfall measurement period";
+
+  const description = document.createElement("p");
+
+  description.textContent =
+    `${inputs.rainfallDurationLabel}. ` +
+    "This is contextual information collected by the frontend. " +
+    "The current machine-learning model does not use rainfall duration " +
+    "as a prediction feature.";
+
+  note.append(heading, description);
+
+  container.appendChild(note);
+}
+
+
+/* ============================================================
+   18. ENVIRONMENTAL INPUT SUMMARY
    ============================================================ */
 
 function renderInputSummary(inputs) {
@@ -789,27 +868,50 @@ function renderInputSummary(inputs) {
       `${formatNumber(field.value)} ${field.unit}`;
   });
 
-
   if (predictorElements.resultRainfallDuration) {
     predictorElements.resultRainfallDuration.textContent =
-      `${inputs.rainfallDuration} hour(s)`;
+      inputs.rainfallDurationLabel;
   }
 }
 
 
 /* ============================================================
-   NUMBER FORMATTING
+   19. ASSESSMENT TIMESTAMP
    ============================================================ */
 
-function formatNumber(value) {
-  return new Intl.NumberFormat("en-IN", {
-    maximumFractionDigits: 2
-  }).format(value);
+function renderAssessmentTimestamp() {
+  const element = predictorElements.assessmentTime;
+
+  if (!element) return;
+
+  const timestamp = new Intl.DateTimeFormat("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short"
+  }).format(new Date());
+
+  element.textContent = `Assessed on ${timestamp}`;
 }
 
 
 /* ============================================================
-   RESULT PANEL VISIBILITY
+   20. NUMBER FORMATTING
+   ============================================================ */
+
+function formatNumber(value) {
+  const numericValue = Number(value);
+
+  if (!Number.isFinite(numericValue)) {
+    return "—";
+  }
+
+  return new Intl.NumberFormat("en-IN", {
+    maximumFractionDigits: 2
+  }).format(numericValue);
+}
+
+
+/* ============================================================
+   21. RESULT PANEL VISIBILITY
    ============================================================ */
 
 function showResultPanel() {
@@ -830,11 +932,13 @@ function showResultPanel() {
   panel.classList.add("as-fade-in");
 
   panel.setAttribute("aria-live", "polite");
+
+  panel.setAttribute("aria-atomic", "false");
 }
 
 
 /* ============================================================
-   LOADING STATE
+   22. LOADING STATE
    ============================================================ */
 
 function setLoadingState(isLoading) {
@@ -871,27 +975,15 @@ function setLoadingState(isLoading) {
 
     button.removeAttribute("aria-busy");
 
-    button.replaceChildren();
-
-    const stars = document.createElement("i");
-
-    stars.className = "bi bi-stars";
-
-    const text = document.createElement("span");
-
-    text.textContent = "Run Risk Assessment";
-
-    const arrow = document.createElement("i");
-
-    arrow.className = "bi bi-arrow-right ms-auto";
-
-    button.append(stars, text, arrow);
+    if (_originalButtonMarkup !== null) {
+      button.innerHTML = _originalButtonMarkup;
+    }
   }
 }
 
 
 /* ============================================================
-   NOTIFICATIONS
+   23. NOTIFICATIONS
    ============================================================ */
 
 function showNotification(message, type = "info") {
@@ -907,7 +999,7 @@ function showNotification(message, type = "info") {
 
 
 /* ============================================================
-   ERROR HANDLING
+   24. ERROR HANDLING
    ============================================================ */
 
 function getErrorMessage(error) {
@@ -931,7 +1023,7 @@ function getErrorMessage(error) {
 
 
 /* ============================================================
-   AI ASSISTANT INTEGRATION
+   25. AI ASSISTANT INTEGRATION
    ============================================================ */
 
 function handleAskAI() {
@@ -943,21 +1035,27 @@ function handleAskAI() {
     const result = _lastPrediction.result;
 
     question =
-      `My AapdaSetu AI educational risk assessment returned ` +
-      `${getSafeAssessmentLabel(result)}. ` +
+      `My AapdaSetu AI educational environmental assessment ` +
+      `returned ${getSafeAssessmentLabel(result)}. ` +
 
-      `The input conditions were rainfall ${inputs.rainfall} mm ` +
-      `measured over ${inputs.rainfallDuration} hours, ` +
-
+      `My input conditions were: ` +
+      `rainfall ${inputs.rainfall} mm, ` +
+      `measurement period ${inputs.rainfallDurationLabel}, ` +
       `temperature ${inputs.temperature} degrees Celsius, ` +
       `and humidity ${inputs.humidity} percent. ` +
 
-      `Please explain general preparedness measures and ` +
-      `relevant safety precautions. Do not treat the model ` +
-      `output as an official warning.`;
+      `Please explain the environmental assessment, ` +
+      `general preparedness measures and relevant safety precautions. ` +
+
+      `Remember that rainfall duration is contextual information ` +
+      `and is not currently used by the prediction model. ` +
+
+      `Do not treat the model output as an official warning ` +
+      `or guarantee of safety.`;
+
   } else {
     question =
-      "How can I prepare for different disaster risks? " +
+      "How can I prepare for different environmental and disaster risks? " +
       "Please explain general preparedness and safety measures.";
   }
 
@@ -969,4 +1067,13 @@ function handleAskAI() {
   url.searchParams.set("ask", question);
 
   window.location.assign(url.toString());
+}
+
+
+/* ============================================================
+   26. DEBUGGING SUPPORT
+   ============================================================ */
+
+function getLastPrediction() {
+  return _lastPrediction;
 }

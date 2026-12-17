@@ -1,77 +1,18 @@
 {
     "project": "AapdaSetu AI",
-    "model_version": "2.0.0",
-    "generated_at_utc": "2026-12-17T12:31:40.846260+00:00",
+    "model_version": "3.0.0",
+    "generated_at_utc": "2026-12-17T18:51:16.484333+00:00",
     "model": {
-        "algorithm": "RandomForestClassifier",
-        "preprocessing": [
-            "Median imputation"
-        ],
+        "selected_algorithm": "Random Forest",
+        "selection_metric": "Mean fold balanced accuracy",
+        "selection_score": 0.9714285714285715,
         "features": [
             "Rainfall",
             "Temperature",
             "Humidity"
         ],
         "target": "Occurred",
-        "random_state": 42,
-        "hyperparameters": {
-            "n_estimators": 300,
-            "max_depth": 4,
-            "min_samples_split": 4,
-            "min_samples_leaf": 2,
-            "class_weight": "balanced"
-        }
-    },
-    "dataset": {
-        "filename": "india_disaster_dataset.csv",
-        "records": 80,
-        "years": [
-            2014,
-            2015,
-            2016,
-            2017,
-            2018,
-            2019,
-            2020,
-            2021,
-            2022,
-            2023
-        ],
-        "quality": {
-            "original_records": 80,
-            "validated_records": 80,
-            "removed_invalid_target_or_year": 0,
-            "removed_all_features_missing": 0,
-            "exact_duplicate_rows": 0,
-            "missing_feature_values": {
-                "Rainfall": 0,
-                "Temperature": 0,
-                "Humidity": 0
-            },
-            "years": [
-                2014,
-                2015,
-                2016,
-                2017,
-                2018,
-                2019,
-                2020,
-                2021,
-                2022,
-                2023
-            ],
-            "class_distribution": {
-                "0": 31,
-                "1": 49
-            }
-        }
-    },
-    "evaluation": {
-        "validation_method": "Expanding-window chronological validation grouped by Year",
-        "training_rule": "Only earlier years are used for training.",
-        "number_of_folds": 5,
-        "skipped_folds": [],
-        "random_forest": {
+        "selected_model_validation_metrics": {
             "accuracy": 0.95,
             "balanced_accuracy": 0.9642857142857143,
             "precision": 1.0,
@@ -114,196 +55,1480 @@
                     "support": 40.0
                 }
             },
-            "roc_auc_hard_predictions": 0.9642857142857143
+            "roc_auc_probability": 0.9851190476190476,
+            "average_precision": 0.9945887445887446,
+            "brier_score": 0.07615664334485893
         },
-        "majority_class_baseline": {
-            "accuracy": 0.55,
-            "balanced_accuracy": 0.4166666666666667,
-            "precision": 0.65625,
-            "recall": 0.75,
-            "f1_score": 0.7,
-            "confusion_matrix": [
-                [
-                    1,
-                    11
-                ],
-                [
-                    7,
-                    21
-                ]
-            ],
-            "classification_report": {
-                "No recorded occurrence": {
-                    "precision": 0.125,
-                    "recall": 0.08333333333333333,
-                    "f1-score": 0.1,
-                    "support": 12.0
-                },
-                "Recorded occurrence": {
-                    "precision": 0.65625,
-                    "recall": 0.75,
-                    "f1-score": 0.7,
-                    "support": 28.0
-                },
-                "accuracy": 0.55,
-                "macro avg": {
-                    "precision": 0.390625,
-                    "recall": 0.4166666666666667,
-                    "f1-score": 0.39999999999999997,
-                    "support": 40.0
-                },
-                "weighted avg": {
-                    "precision": 0.496875,
-                    "recall": 0.55,
-                    "f1-score": 0.5199999999999999,
-                    "support": 40.0
-                }
-            }
-        },
-        "fold_results": [
-            {
-                "fold": 1,
-                "training_years": [
-                    2014,
-                    2015,
-                    2016,
-                    2017,
-                    2018
-                ],
-                "validation_years": [
-                    2019
-                ],
-                "training_records": 40,
-                "validation_records": 8,
-                "training_class_distribution": {
-                    "0": 19,
-                    "1": 21
-                },
-                "validation_class_distribution": {
-                    "0": 4,
-                    "1": 4
-                },
-                "model_accuracy": 1.0,
-                "baseline_accuracy": 0.5
-            },
-            {
-                "fold": 2,
-                "training_years": [
-                    2014,
-                    2015,
-                    2016,
-                    2017,
-                    2018,
-                    2019
-                ],
-                "validation_years": [
-                    2020
-                ],
-                "training_records": 48,
-                "validation_records": 8,
-                "training_class_distribution": {
-                    "0": 23,
-                    "1": 25
-                },
-                "validation_class_distribution": {
-                    "0": 5,
-                    "1": 3
-                },
-                "model_accuracy": 1.0,
-                "baseline_accuracy": 0.375
-            },
-            {
-                "fold": 3,
-                "training_years": [
-                    2014,
-                    2015,
-                    2016,
-                    2017,
-                    2018,
-                    2019,
-                    2020
-                ],
-                "validation_years": [
-                    2021
-                ],
-                "training_records": 56,
-                "validation_records": 8,
-                "training_class_distribution": {
-                    "0": 28,
-                    "1": 28
-                },
-                "validation_class_distribution": {
-                    "0": 1,
-                    "1": 7
-                },
-                "model_accuracy": 0.75,
-                "baseline_accuracy": 0.125
-            },
-            {
-                "fold": 4,
-                "training_years": [
-                    2014,
-                    2015,
-                    2016,
-                    2017,
-                    2018,
-                    2019,
-                    2020,
-                    2021
-                ],
-                "validation_years": [
-                    2022
-                ],
-                "training_records": 64,
-                "validation_records": 8,
-                "training_class_distribution": {
-                    "0": 29,
-                    "1": 35
-                },
-                "validation_class_distribution": {
-                    "0": 1,
-                    "1": 7
-                },
-                "model_accuracy": 1.0,
-                "baseline_accuracy": 0.875
-            },
-            {
-                "fold": 5,
-                "training_years": [
-                    2014,
-                    2015,
-                    2016,
-                    2017,
-                    2018,
-                    2019,
-                    2020,
-                    2021,
-                    2022
-                ],
-                "validation_years": [
-                    2023
-                ],
-                "training_records": 72,
-                "validation_records": 8,
-                "training_class_distribution": {
-                    "0": 30,
-                    "1": 42
-                },
-                "validation_class_distribution": {
-                    "0": 1,
-                    "1": 7
-                },
-                "model_accuracy": 1.0,
-                "baseline_accuracy": 0.875
-            }
+        "preprocessing": [
+            "Median imputation",
+            "No feature scaling"
+        ]
+    },
+    "dataset": {
+        "filename": "india_disaster_dataset.csv",
+        "records": 80,
+        "years": [
+            2014,
+            2015,
+            2016,
+            2017,
+            2018,
+            2019,
+            2020,
+            2021,
+            2022,
+            2023
         ],
+        "quality": {
+            "original_records": 80,
+            "validated_records": 80,
+            "removed_invalid_target_or_year": 0,
+            "removed_all_features_missing": 0,
+            "exact_duplicate_rows": 0,
+            "repeated_feature_target_combinations": 0,
+            "missing_feature_values": {
+                "Rainfall": 0,
+                "Temperature": 0,
+                "Humidity": 0
+            },
+            "feature_statistics": {
+                "Rainfall": {
+                    "mean": 241.5375,
+                    "median": 248.0,
+                    "minimum": 58,
+                    "maximum": 400,
+                    "missing": 0
+                },
+                "Temperature": {
+                    "mean": 29.9375,
+                    "median": 29.5,
+                    "minimum": 20,
+                    "maximum": 40,
+                    "missing": 0
+                },
+                "Humidity": {
+                    "mean": 64.025,
+                    "median": 61.0,
+                    "minimum": 40,
+                    "maximum": 95,
+                    "missing": 0
+                }
+            },
+            "years": [
+                2014,
+                2015,
+                2016,
+                2017,
+                2018,
+                2019,
+                2020,
+                2021,
+                2022,
+                2023
+            ],
+            "class_distribution": {
+                "0": 31,
+                "1": 49
+            }
+        }
+    },
+    "evaluation": {
+        "validation_method": "Expanding-window chronological validation grouped by Year.",
+        "training_rule": "Only earlier years are used for training.",
+        "number_of_splits": 5,
+        "candidate_models": {
+            "Random Forest": {
+                "metrics": {
+                    "accuracy": 0.95,
+                    "balanced_accuracy": 0.9642857142857143,
+                    "precision": 1.0,
+                    "recall": 0.9285714285714286,
+                    "f1_score": 0.9629629629629629,
+                    "confusion_matrix": [
+                        [
+                            12,
+                            0
+                        ],
+                        [
+                            2,
+                            26
+                        ]
+                    ],
+                    "classification_report": {
+                        "No recorded occurrence": {
+                            "precision": 0.8571428571428571,
+                            "recall": 1.0,
+                            "f1-score": 0.9230769230769231,
+                            "support": 12.0
+                        },
+                        "Recorded occurrence": {
+                            "precision": 1.0,
+                            "recall": 0.9285714285714286,
+                            "f1-score": 0.9629629629629629,
+                            "support": 28.0
+                        },
+                        "accuracy": 0.95,
+                        "macro avg": {
+                            "precision": 0.9285714285714286,
+                            "recall": 0.9642857142857143,
+                            "f1-score": 0.9430199430199431,
+                            "support": 40.0
+                        },
+                        "weighted avg": {
+                            "precision": 0.9571428571428571,
+                            "recall": 0.95,
+                            "f1-score": 0.9509971509971511,
+                            "support": 40.0
+                        }
+                    },
+                    "roc_auc_probability": 0.9851190476190476,
+                    "average_precision": 0.9945887445887446,
+                    "brier_score": 0.07615664334485893
+                },
+                "fold_results": [
+                    {
+                        "fold": 1,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018
+                        ],
+                        "validation_years": [
+                            2019
+                        ],
+                        "training_records": 40,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 19,
+                            "1": 21
+                        },
+                        "validation_class_distribution": {
+                            "0": 4,
+                            "1": 4
+                        },
+                        "metrics": {
+                            "accuracy": 1.0,
+                            "balanced_accuracy": 1.0,
+                            "precision": 1.0,
+                            "recall": 1.0,
+                            "f1_score": 1.0,
+                            "confusion_matrix": [
+                                [
+                                    4,
+                                    0
+                                ],
+                                [
+                                    0,
+                                    4
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 4.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 4.0
+                                },
+                                "accuracy": 1.0,
+                                "macro avg": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.050711598289576956
+                        }
+                    },
+                    {
+                        "fold": 2,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019
+                        ],
+                        "validation_years": [
+                            2020
+                        ],
+                        "training_records": 48,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 23,
+                            "1": 25
+                        },
+                        "validation_class_distribution": {
+                            "0": 5,
+                            "1": 3
+                        },
+                        "metrics": {
+                            "accuracy": 1.0,
+                            "balanced_accuracy": 1.0,
+                            "precision": 1.0,
+                            "recall": 1.0,
+                            "f1_score": 1.0,
+                            "confusion_matrix": [
+                                [
+                                    5,
+                                    0
+                                ],
+                                [
+                                    0,
+                                    3
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 5.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 3.0
+                                },
+                                "accuracy": 1.0,
+                                "macro avg": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.04562575810084758
+                        }
+                    },
+                    {
+                        "fold": 3,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019,
+                            2020
+                        ],
+                        "validation_years": [
+                            2021
+                        ],
+                        "training_records": 56,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 28,
+                            "1": 28
+                        },
+                        "validation_class_distribution": {
+                            "0": 1,
+                            "1": 7
+                        },
+                        "metrics": {
+                            "accuracy": 0.75,
+                            "balanced_accuracy": 0.8571428571428572,
+                            "precision": 1.0,
+                            "recall": 0.7142857142857143,
+                            "f1_score": 0.8333333333333334,
+                            "confusion_matrix": [
+                                [
+                                    1,
+                                    0
+                                ],
+                                [
+                                    2,
+                                    5
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 0.3333333333333333,
+                                    "recall": 1.0,
+                                    "f1-score": 0.5,
+                                    "support": 1.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 0.7142857142857143,
+                                    "f1-score": 0.8333333333333334,
+                                    "support": 7.0
+                                },
+                                "accuracy": 0.75,
+                                "macro avg": {
+                                    "precision": 0.6666666666666666,
+                                    "recall": 0.8571428571428572,
+                                    "f1-score": 0.6666666666666667,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 0.9166666666666666,
+                                    "recall": 0.75,
+                                    "f1-score": 0.7916666666666667,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.15746944363888515
+                        }
+                    },
+                    {
+                        "fold": 4,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019,
+                            2020,
+                            2021
+                        ],
+                        "validation_years": [
+                            2022
+                        ],
+                        "training_records": 64,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 29,
+                            "1": 35
+                        },
+                        "validation_class_distribution": {
+                            "0": 1,
+                            "1": 7
+                        },
+                        "metrics": {
+                            "accuracy": 1.0,
+                            "balanced_accuracy": 1.0,
+                            "precision": 1.0,
+                            "recall": 1.0,
+                            "f1_score": 1.0,
+                            "confusion_matrix": [
+                                [
+                                    1,
+                                    0
+                                ],
+                                [
+                                    0,
+                                    7
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 1.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 7.0
+                                },
+                                "accuracy": 1.0,
+                                "macro avg": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.07400497463174688
+                        }
+                    },
+                    {
+                        "fold": 5,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019,
+                            2020,
+                            2021,
+                            2022
+                        ],
+                        "validation_years": [
+                            2023
+                        ],
+                        "training_records": 72,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 30,
+                            "1": 42
+                        },
+                        "validation_class_distribution": {
+                            "0": 1,
+                            "1": 7
+                        },
+                        "metrics": {
+                            "accuracy": 1.0,
+                            "balanced_accuracy": 1.0,
+                            "precision": 1.0,
+                            "recall": 1.0,
+                            "f1_score": 1.0,
+                            "confusion_matrix": [
+                                [
+                                    1,
+                                    0
+                                ],
+                                [
+                                    0,
+                                    7
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 1.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 7.0
+                                },
+                                "accuracy": 1.0,
+                                "macro avg": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.05297144206323811
+                        }
+                    }
+                ],
+                "skipped_folds": [],
+                "mean_fold_balanced_accuracy": 0.9714285714285715,
+                "std_fold_balanced_accuracy": 0.05714285714285712,
+                "validation_records": 40
+            },
+            "Extra Trees": {
+                "metrics": {
+                    "accuracy": 0.75,
+                    "balanced_accuracy": 0.7976190476190477,
+                    "precision": 0.95,
+                    "recall": 0.6785714285714286,
+                    "f1_score": 0.7916666666666666,
+                    "confusion_matrix": [
+                        [
+                            11,
+                            1
+                        ],
+                        [
+                            9,
+                            19
+                        ]
+                    ],
+                    "classification_report": {
+                        "No recorded occurrence": {
+                            "precision": 0.55,
+                            "recall": 0.9166666666666666,
+                            "f1-score": 0.6875,
+                            "support": 12.0
+                        },
+                        "Recorded occurrence": {
+                            "precision": 0.95,
+                            "recall": 0.6785714285714286,
+                            "f1-score": 0.7916666666666666,
+                            "support": 28.0
+                        },
+                        "accuracy": 0.75,
+                        "macro avg": {
+                            "precision": 0.75,
+                            "recall": 0.7976190476190477,
+                            "f1-score": 0.7395833333333333,
+                            "support": 40.0
+                        },
+                        "weighted avg": {
+                            "precision": 0.8299999999999998,
+                            "recall": 0.75,
+                            "f1-score": 0.7604166666666666,
+                            "support": 40.0
+                        }
+                    },
+                    "roc_auc_probability": 0.9315476190476191,
+                    "average_precision": 0.971086824636751,
+                    "brier_score": 0.16153574050567782
+                },
+                "fold_results": [
+                    {
+                        "fold": 1,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018
+                        ],
+                        "validation_years": [
+                            2019
+                        ],
+                        "training_records": 40,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 19,
+                            "1": 21
+                        },
+                        "validation_class_distribution": {
+                            "0": 4,
+                            "1": 4
+                        },
+                        "metrics": {
+                            "accuracy": 0.875,
+                            "balanced_accuracy": 0.875,
+                            "precision": 1.0,
+                            "recall": 0.75,
+                            "f1_score": 0.8571428571428571,
+                            "confusion_matrix": [
+                                [
+                                    4,
+                                    0
+                                ],
+                                [
+                                    1,
+                                    3
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 0.8,
+                                    "recall": 1.0,
+                                    "f1-score": 0.8888888888888888,
+                                    "support": 4.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 0.75,
+                                    "f1-score": 0.8571428571428571,
+                                    "support": 4.0
+                                },
+                                "accuracy": 0.875,
+                                "macro avg": {
+                                    "precision": 0.9,
+                                    "recall": 0.875,
+                                    "f1-score": 0.873015873015873,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 0.9,
+                                    "recall": 0.875,
+                                    "f1-score": 0.873015873015873,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.15420638530090297
+                        }
+                    },
+                    {
+                        "fold": 2,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019
+                        ],
+                        "validation_years": [
+                            2020
+                        ],
+                        "training_records": 48,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 23,
+                            "1": 25
+                        },
+                        "validation_class_distribution": {
+                            "0": 5,
+                            "1": 3
+                        },
+                        "metrics": {
+                            "accuracy": 0.875,
+                            "balanced_accuracy": 0.9,
+                            "precision": 0.75,
+                            "recall": 1.0,
+                            "f1_score": 0.8571428571428571,
+                            "confusion_matrix": [
+                                [
+                                    4,
+                                    1
+                                ],
+                                [
+                                    0,
+                                    3
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 0.8,
+                                    "f1-score": 0.8888888888888888,
+                                    "support": 5.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 0.75,
+                                    "recall": 1.0,
+                                    "f1-score": 0.8571428571428571,
+                                    "support": 3.0
+                                },
+                                "accuracy": 0.875,
+                                "macro avg": {
+                                    "precision": 0.875,
+                                    "recall": 0.9,
+                                    "f1-score": 0.873015873015873,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 0.90625,
+                                    "recall": 0.875,
+                                    "f1-score": 0.876984126984127,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.12077661291809136
+                        }
+                    },
+                    {
+                        "fold": 3,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019,
+                            2020
+                        ],
+                        "validation_years": [
+                            2021
+                        ],
+                        "training_records": 56,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 28,
+                            "1": 28
+                        },
+                        "validation_class_distribution": {
+                            "0": 1,
+                            "1": 7
+                        },
+                        "metrics": {
+                            "accuracy": 0.5,
+                            "balanced_accuracy": 0.7142857142857143,
+                            "precision": 1.0,
+                            "recall": 0.42857142857142855,
+                            "f1_score": 0.6,
+                            "confusion_matrix": [
+                                [
+                                    1,
+                                    0
+                                ],
+                                [
+                                    4,
+                                    3
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 0.2,
+                                    "recall": 1.0,
+                                    "f1-score": 0.3333333333333333,
+                                    "support": 1.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 0.42857142857142855,
+                                    "f1-score": 0.6,
+                                    "support": 7.0
+                                },
+                                "accuracy": 0.5,
+                                "macro avg": {
+                                    "precision": 0.6,
+                                    "recall": 0.7142857142857143,
+                                    "f1-score": 0.4666666666666667,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 0.9,
+                                    "recall": 0.5,
+                                    "f1-score": 0.5666666666666667,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.1934290653920305
+                        }
+                    },
+                    {
+                        "fold": 4,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019,
+                            2020,
+                            2021
+                        ],
+                        "validation_years": [
+                            2022
+                        ],
+                        "training_records": 64,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 29,
+                            "1": 35
+                        },
+                        "validation_class_distribution": {
+                            "0": 1,
+                            "1": 7
+                        },
+                        "metrics": {
+                            "accuracy": 0.75,
+                            "balanced_accuracy": 0.8571428571428572,
+                            "precision": 1.0,
+                            "recall": 0.7142857142857143,
+                            "f1_score": 0.8333333333333334,
+                            "confusion_matrix": [
+                                [
+                                    1,
+                                    0
+                                ],
+                                [
+                                    2,
+                                    5
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 0.3333333333333333,
+                                    "recall": 1.0,
+                                    "f1-score": 0.5,
+                                    "support": 1.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 0.7142857142857143,
+                                    "f1-score": 0.8333333333333334,
+                                    "support": 7.0
+                                },
+                                "accuracy": 0.75,
+                                "macro avg": {
+                                    "precision": 0.6666666666666666,
+                                    "recall": 0.8571428571428572,
+                                    "f1-score": 0.6666666666666667,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 0.9166666666666666,
+                                    "recall": 0.75,
+                                    "f1-score": 0.7916666666666667,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.18203521530263184
+                        }
+                    },
+                    {
+                        "fold": 5,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019,
+                            2020,
+                            2021,
+                            2022
+                        ],
+                        "validation_years": [
+                            2023
+                        ],
+                        "training_records": 72,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 30,
+                            "1": 42
+                        },
+                        "validation_class_distribution": {
+                            "0": 1,
+                            "1": 7
+                        },
+                        "metrics": {
+                            "accuracy": 0.75,
+                            "balanced_accuracy": 0.8571428571428572,
+                            "precision": 1.0,
+                            "recall": 0.7142857142857143,
+                            "f1_score": 0.8333333333333334,
+                            "confusion_matrix": [
+                                [
+                                    1,
+                                    0
+                                ],
+                                [
+                                    2,
+                                    5
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 0.3333333333333333,
+                                    "recall": 1.0,
+                                    "f1-score": 0.5,
+                                    "support": 1.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 0.7142857142857143,
+                                    "f1-score": 0.8333333333333334,
+                                    "support": 7.0
+                                },
+                                "accuracy": 0.75,
+                                "macro avg": {
+                                    "precision": 0.6666666666666666,
+                                    "recall": 0.8571428571428572,
+                                    "f1-score": 0.6666666666666667,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 0.9166666666666666,
+                                    "recall": 0.75,
+                                    "f1-score": 0.7916666666666667,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.15723142361473244
+                        }
+                    }
+                ],
+                "skipped_folds": [],
+                "mean_fold_balanced_accuracy": 0.8407142857142859,
+                "std_fold_balanced_accuracy": 0.06513721780101714,
+                "validation_records": 40
+            },
+            "Logistic Regression": {
+                "metrics": {
+                    "accuracy": 0.75,
+                    "balanced_accuracy": 0.8214285714285714,
+                    "precision": 1.0,
+                    "recall": 0.6428571428571429,
+                    "f1_score": 0.782608695652174,
+                    "confusion_matrix": [
+                        [
+                            12,
+                            0
+                        ],
+                        [
+                            10,
+                            18
+                        ]
+                    ],
+                    "classification_report": {
+                        "No recorded occurrence": {
+                            "precision": 0.5454545454545454,
+                            "recall": 1.0,
+                            "f1-score": 0.7058823529411765,
+                            "support": 12.0
+                        },
+                        "Recorded occurrence": {
+                            "precision": 1.0,
+                            "recall": 0.6428571428571429,
+                            "f1-score": 0.782608695652174,
+                            "support": 28.0
+                        },
+                        "accuracy": 0.75,
+                        "macro avg": {
+                            "precision": 0.7727272727272727,
+                            "recall": 0.8214285714285714,
+                            "f1-score": 0.7442455242966752,
+                            "support": 40.0
+                        },
+                        "weighted avg": {
+                            "precision": 0.8636363636363636,
+                            "recall": 0.75,
+                            "f1-score": 0.7595907928388748,
+                            "support": 40.0
+                        }
+                    },
+                    "roc_auc_probability": 0.9136904761904763,
+                    "average_precision": 0.9651580217492242,
+                    "brier_score": 0.17011030019381476
+                },
+                "fold_results": [
+                    {
+                        "fold": 1,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018
+                        ],
+                        "validation_years": [
+                            2019
+                        ],
+                        "training_records": 40,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 19,
+                            "1": 21
+                        },
+                        "validation_class_distribution": {
+                            "0": 4,
+                            "1": 4
+                        },
+                        "metrics": {
+                            "accuracy": 0.875,
+                            "balanced_accuracy": 0.875,
+                            "precision": 1.0,
+                            "recall": 0.75,
+                            "f1_score": 0.8571428571428571,
+                            "confusion_matrix": [
+                                [
+                                    4,
+                                    0
+                                ],
+                                [
+                                    1,
+                                    3
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 0.8,
+                                    "recall": 1.0,
+                                    "f1-score": 0.8888888888888888,
+                                    "support": 4.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 0.75,
+                                    "f1-score": 0.8571428571428571,
+                                    "support": 4.0
+                                },
+                                "accuracy": 0.875,
+                                "macro avg": {
+                                    "precision": 0.9,
+                                    "recall": 0.875,
+                                    "f1-score": 0.873015873015873,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 0.9,
+                                    "recall": 0.875,
+                                    "f1-score": 0.873015873015873,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 0.875,
+                            "average_precision": 0.9166666666666666,
+                            "brier_score": 0.169013730039426
+                        }
+                    },
+                    {
+                        "fold": 2,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019
+                        ],
+                        "validation_years": [
+                            2020
+                        ],
+                        "training_records": 48,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 23,
+                            "1": 25
+                        },
+                        "validation_class_distribution": {
+                            "0": 5,
+                            "1": 3
+                        },
+                        "metrics": {
+                            "accuracy": 1.0,
+                            "balanced_accuracy": 1.0,
+                            "precision": 1.0,
+                            "recall": 1.0,
+                            "f1_score": 1.0,
+                            "confusion_matrix": [
+                                [
+                                    5,
+                                    0
+                                ],
+                                [
+                                    0,
+                                    3
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 5.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 3.0
+                                },
+                                "accuracy": 1.0,
+                                "macro avg": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 1.0,
+                                    "recall": 1.0,
+                                    "f1-score": 1.0,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.05489003401526634
+                        }
+                    },
+                    {
+                        "fold": 3,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019,
+                            2020
+                        ],
+                        "validation_years": [
+                            2021
+                        ],
+                        "training_records": 56,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 28,
+                            "1": 28
+                        },
+                        "validation_class_distribution": {
+                            "0": 1,
+                            "1": 7
+                        },
+                        "metrics": {
+                            "accuracy": 0.625,
+                            "balanced_accuracy": 0.7857142857142857,
+                            "precision": 1.0,
+                            "recall": 0.5714285714285714,
+                            "f1_score": 0.7272727272727273,
+                            "confusion_matrix": [
+                                [
+                                    1,
+                                    0
+                                ],
+                                [
+                                    3,
+                                    4
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 0.25,
+                                    "recall": 1.0,
+                                    "f1-score": 0.4,
+                                    "support": 1.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 0.5714285714285714,
+                                    "f1-score": 0.7272727272727273,
+                                    "support": 7.0
+                                },
+                                "accuracy": 0.625,
+                                "macro avg": {
+                                    "precision": 0.625,
+                                    "recall": 0.7857142857142857,
+                                    "f1-score": 0.5636363636363637,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 0.90625,
+                                    "recall": 0.625,
+                                    "f1-score": 0.6863636363636364,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.21736385655711238
+                        }
+                    },
+                    {
+                        "fold": 4,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019,
+                            2020,
+                            2021
+                        ],
+                        "validation_years": [
+                            2022
+                        ],
+                        "training_records": 64,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 29,
+                            "1": 35
+                        },
+                        "validation_class_distribution": {
+                            "0": 1,
+                            "1": 7
+                        },
+                        "metrics": {
+                            "accuracy": 0.625,
+                            "balanced_accuracy": 0.7857142857142857,
+                            "precision": 1.0,
+                            "recall": 0.5714285714285714,
+                            "f1_score": 0.7272727272727273,
+                            "confusion_matrix": [
+                                [
+                                    1,
+                                    0
+                                ],
+                                [
+                                    3,
+                                    4
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 0.25,
+                                    "recall": 1.0,
+                                    "f1-score": 0.4,
+                                    "support": 1.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 0.5714285714285714,
+                                    "f1-score": 0.7272727272727273,
+                                    "support": 7.0
+                                },
+                                "accuracy": 0.625,
+                                "macro avg": {
+                                    "precision": 0.625,
+                                    "recall": 0.7857142857142857,
+                                    "f1-score": 0.5636363636363637,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 0.90625,
+                                    "recall": 0.625,
+                                    "f1-score": 0.6863636363636364,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 1.0,
+                            "average_precision": 1.0,
+                            "brier_score": 0.19103973371182728
+                        }
+                    },
+                    {
+                        "fold": 5,
+                        "training_years": [
+                            2014,
+                            2015,
+                            2016,
+                            2017,
+                            2018,
+                            2019,
+                            2020,
+                            2021,
+                            2022
+                        ],
+                        "validation_years": [
+                            2023
+                        ],
+                        "training_records": 72,
+                        "validation_records": 8,
+                        "training_class_distribution": {
+                            "0": 30,
+                            "1": 42
+                        },
+                        "validation_class_distribution": {
+                            "0": 1,
+                            "1": 7
+                        },
+                        "metrics": {
+                            "accuracy": 0.625,
+                            "balanced_accuracy": 0.7857142857142857,
+                            "precision": 1.0,
+                            "recall": 0.5714285714285714,
+                            "f1_score": 0.7272727272727273,
+                            "confusion_matrix": [
+                                [
+                                    1,
+                                    0
+                                ],
+                                [
+                                    3,
+                                    4
+                                ]
+                            ],
+                            "classification_report": {
+                                "No recorded occurrence": {
+                                    "precision": 0.25,
+                                    "recall": 1.0,
+                                    "f1-score": 0.4,
+                                    "support": 1.0
+                                },
+                                "Recorded occurrence": {
+                                    "precision": 1.0,
+                                    "recall": 0.5714285714285714,
+                                    "f1-score": 0.7272727272727273,
+                                    "support": 7.0
+                                },
+                                "accuracy": 0.625,
+                                "macro avg": {
+                                    "precision": 0.625,
+                                    "recall": 0.7857142857142857,
+                                    "f1-score": 0.5636363636363637,
+                                    "support": 8.0
+                                },
+                                "weighted avg": {
+                                    "precision": 0.90625,
+                                    "recall": 0.625,
+                                    "f1-score": 0.6863636363636364,
+                                    "support": 8.0
+                                }
+                            },
+                            "roc_auc_probability": 0.8571428571428571,
+                            "average_precision": 0.9821428571428572,
+                            "brier_score": 0.21824414664544192
+                        }
+                    }
+                ],
+                "skipped_folds": [],
+                "mean_fold_balanced_accuracy": 0.8464285714285713,
+                "std_fold_balanced_accuracy": 0.08421304373251141,
+                "validation_records": 40
+            }
+        },
+        "selected_model": "Random Forest",
+        "selection_metric": "Mean fold balanced accuracy",
+        "selection_score": 0.9714285714285715,
+        "majority_class_baseline": {
+            "metrics": {
+                "accuracy": 0.55,
+                "balanced_accuracy": 0.4166666666666667,
+                "precision": 0.65625,
+                "recall": 0.75,
+                "f1_score": 0.7,
+                "confusion_matrix": [
+                    [
+                        1,
+                        11
+                    ],
+                    [
+                        7,
+                        21
+                    ]
+                ],
+                "classification_report": {
+                    "No recorded occurrence": {
+                        "precision": 0.125,
+                        "recall": 0.08333333333333333,
+                        "f1-score": 0.1,
+                        "support": 12.0
+                    },
+                    "Recorded occurrence": {
+                        "precision": 0.65625,
+                        "recall": 0.75,
+                        "f1-score": 0.7,
+                        "support": 28.0
+                    },
+                    "accuracy": 0.55,
+                    "macro avg": {
+                        "precision": 0.390625,
+                        "recall": 0.4166666666666667,
+                        "f1-score": 0.39999999999999997,
+                        "support": 40.0
+                    },
+                    "weighted avg": {
+                        "precision": 0.496875,
+                        "recall": 0.55,
+                        "f1-score": 0.5199999999999999,
+                        "support": 40.0
+                    }
+                },
+                "roc_auc_probability": null,
+                "average_precision": null,
+                "brier_score": null
+            },
+            "fold_results": [
+                {
+                    "fold": 1,
+                    "training_years": [
+                        2014,
+                        2015,
+                        2016,
+                        2017,
+                        2018
+                    ],
+                    "validation_years": [
+                        2019
+                    ],
+                    "accuracy": 0.5,
+                    "balanced_accuracy": 0.5
+                },
+                {
+                    "fold": 2,
+                    "training_years": [
+                        2014,
+                        2015,
+                        2016,
+                        2017,
+                        2018,
+                        2019
+                    ],
+                    "validation_years": [
+                        2020
+                    ],
+                    "accuracy": 0.375,
+                    "balanced_accuracy": 0.5
+                },
+                {
+                    "fold": 3,
+                    "training_years": [
+                        2014,
+                        2015,
+                        2016,
+                        2017,
+                        2018,
+                        2019,
+                        2020
+                    ],
+                    "validation_years": [
+                        2021
+                    ],
+                    "accuracy": 0.125,
+                    "balanced_accuracy": 0.5
+                },
+                {
+                    "fold": 4,
+                    "training_years": [
+                        2014,
+                        2015,
+                        2016,
+                        2017,
+                        2018,
+                        2019,
+                        2020,
+                        2021
+                    ],
+                    "validation_years": [
+                        2022
+                    ],
+                    "accuracy": 0.875,
+                    "balanced_accuracy": 0.5
+                },
+                {
+                    "fold": 5,
+                    "training_years": [
+                        2014,
+                        2015,
+                        2016,
+                        2017,
+                        2018,
+                        2019,
+                        2020,
+                        2021,
+                        2022
+                    ],
+                    "validation_years": [
+                        2023
+                    ],
+                    "accuracy": 0.875,
+                    "balanced_accuracy": 0.5
+                }
+            ]
+        },
         "validation_records": 40,
-        "warning": "Results are exploratory. The dataset is small and its provenance and labels have not been independently verified."
+        "warning": "Results are exploratory. The dataset is small, and its provenance and labels have not been independently verified."
     },
     "model_sanity_check": {
         "completed": true,
         "sample_prediction": 0,
-        "note": "This confirms technical inference only. It does not demonstrate prediction accuracy."
+        "note": "Technical inference check only. It does not establish predictive accuracy."
     },
     "environment": {
         "python_version": "3.12.0",
@@ -321,12 +1546,14 @@
         "The binary target does not identify disaster type.",
         "Chronological validation does not establish geographic generalization.",
         "No independent external test dataset is available.",
+        "Model selection scores are based on the same chronological validation procedure.",
+        "Probability estimates are not calibrated for real-world risk interpretation.",
         "The final model is trained on all validated records.",
         "This model must not be used as an official disaster warning or emergency decision system."
     ],
     "intended_use": "Academic and prototype environmental classification demonstration.",
     "production_readiness": {
         "status": "Not established",
-        "reason": "Independent data verification, external validation, calibration and operational testing are still required."
+        "reason": "Independent data verification, external validation, probability calibration and operational testing are still required."
     }
 }
