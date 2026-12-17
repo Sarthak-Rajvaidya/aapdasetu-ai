@@ -12,27 +12,20 @@
   <meta name="description"
         content="Explore educational disaster-risk assessments using machine learning and environmental conditions.">
 
-  <!-- Bootstrap -->
   <link
     href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
     rel="stylesheet">
 
-  <!-- Bootstrap Icons -->
   <link
     href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css"
     rel="stylesheet">
 
-  <!-- Shared application styles -->
   <link rel="stylesheet" href="css/brand.css">
-
-  <!-- Risk predictor styles -->
   <link rel="stylesheet" href="css/predictor.css">
 
-  <!-- Application configuration -->
   <script src="assets/config.js"></script>
   <script src="js/api.js"></script>
 
-  <!-- Existing authentication and navigation -->
   <script src="js/auth.js" defer></script>
   <script src="js/toast.js" defer></script>
   <script src="js/nav.js" defer></script>
@@ -40,7 +33,6 @@
 
 <body class="as-predictor-page">
 
-  <!-- NAVBAR -->
   <div id="as-navbar-root"></div>
 
   <main>
@@ -50,7 +42,6 @@
       <div class="container predictor-container">
 
         <div class="predictor-hero-top">
-
           <div>
             <div class="predictor-eyebrow">
               <span class="predictor-eyebrow-dot"></span>
@@ -72,7 +63,6 @@
           <div class="predictor-hero-icon">
             <i class="bi bi-graph-up-arrow"></i>
           </div>
-
         </div>
 
         <div class="predictor-disclaimer">
@@ -94,7 +84,7 @@
 
         <div class="row g-4 align-items-stretch">
 
-          <!-- LEFT: INPUT FORM -->
+          <!-- INPUT FORM -->
           <div class="col-lg-5">
 
             <section class="predictor-panel input-panel h-100">
@@ -123,7 +113,7 @@
 
                     <span>
                       <strong>Rainfall</strong>
-                      <small>Amount of precipitation</small>
+                      <small>Accumulated precipitation</small>
                     </span>
                   </label>
 
@@ -145,11 +135,52 @@
 
                   <div class="field-helper" id="rainfallHelp">
                     <i class="bi bi-info-circle"></i>
-                    Enter rainfall in millimetres.
+                    Enter accumulated rainfall in millimetres.
                   </div>
 
                   <div class="invalid-feedback">
                     Enter a valid rainfall value between 0 and 1000 mm.
+                  </div>
+
+                </div>
+
+
+                <!-- RAINFALL DURATION -->
+                <div class="predictor-field-group">
+
+                  <label for="rainfallDuration" class="predictor-label">
+                    <span class="field-icon rainfall-icon">
+                      <i class="bi bi-clock-history"></i>
+                    </span>
+
+                    <span>
+                      <strong>Rainfall measurement period</strong>
+                      <small>Duration over which rainfall was measured</small>
+                    </span>
+                  </label>
+
+                  <select
+                    class="form-select predictor-input"
+                    id="rainfallDuration"
+                    name="rainfall_duration"
+                    aria-describedby="rainfallDurationHelp"
+                    required>
+
+                    <option value="" selected disabled>
+                      Select measurement period
+                    </option>
+
+                    <option value="1">Last 1 hour</option>
+                    <option value="3">Last 3 hours</option>
+                    <option value="6">Last 6 hours</option>
+                    <option value="12">Last 12 hours</option>
+                    <option value="24">Last 24 hours</option>
+
+                  </select>
+
+                  <div class="field-helper" id="rainfallDurationHelp">
+                    <i class="bi bi-info-circle"></i>
+                    Select the period corresponding to your rainfall measurement.
                   </div>
 
                 </div>
@@ -248,9 +279,7 @@
                     id="predictBtn">
 
                     <i class="bi bi-stars"></i>
-
                     <span>Run Risk Assessment</span>
-
                     <i class="bi bi-arrow-right ms-auto"></i>
 
                   </button>
@@ -269,7 +298,7 @@
           </div>
 
 
-          <!-- RIGHT: RESULTS -->
+          <!-- RESULTS -->
           <div class="col-lg-7">
 
             <section class="predictor-panel results-panel h-100">
@@ -301,9 +330,8 @@
                 <h2>Your assessment starts here</h2>
 
                 <p>
-                  Enter rainfall, temperature and humidity
-                  to generate a machine-learning-based
-                  educational risk assessment.
+                  Enter environmental conditions to generate
+                  a machine-learning-based educational assessment.
                 </p>
 
                 <div class="placeholder-steps">
@@ -340,9 +368,10 @@
                   <div>
                     <span class="panel-kicker">MODEL ASSESSMENT RESULT</span>
 
-                    <div class="result-disaster-badge"
-                         id="resDisasterType">
-                      Assessment
+                    <div
+                      class="result-disaster-badge"
+                      id="resDisasterType">
+                      Model assessment
                     </div>
 
                     <h2 id="resInterpretation">
@@ -356,7 +385,6 @@
                     style="display:none;">
 
                     <span>Model confidence</span>
-
                     <strong id="resConfidence">—</strong>
 
                   </div>
@@ -364,7 +392,6 @@
                 </div>
 
 
-                <!-- RESULT SUMMARY -->
                 <div class="result-summary">
 
                   <div class="result-summary-icon">
@@ -374,15 +401,15 @@
                   <div>
                     <strong>Assessment completed</strong>
                     <p>
-                      Review the model output and the
-                      preparedness information below.
+                      Review the model output and preparedness
+                      information below.
                     </p>
                   </div>
 
                 </div>
 
 
-                <!-- ENVIRONMENTAL INPUT SUMMARY -->
+                <!-- INPUT SUMMARY -->
                 <div class="result-section">
 
                   <div class="result-section-heading">
@@ -404,6 +431,14 @@
 
                     <div class="result-input-item">
                       <span>
+                        <i class="bi bi-clock"></i>
+                        Measurement period
+                      </span>
+                      <strong id="resultRainfallDuration">—</strong>
+                    </div>
+
+                    <div class="result-input-item">
+                      <span>
                         <i class="bi bi-thermometer-half"></i>
                         Temperature
                       </span>
@@ -418,6 +453,24 @@
                       <strong id="resultHumidity">—</strong>
                     </div>
 
+                  </div>
+
+                </div>
+
+
+                <!-- PARAMETER ANALYSIS -->
+                <div class="result-section">
+
+                  <div class="result-section-heading">
+                    <div>
+                      <span class="panel-kicker">ENVIRONMENTAL ANALYSIS</span>
+                      <h3>Parameter assessment</h3>
+                    </div>
+                  </div>
+
+                  <div
+                    id="resParameterAnalysis"
+                    class="parameter-analysis-list">
                   </div>
 
                 </div>
@@ -453,8 +506,9 @@
                     <p>
                       This is an educational machine-learning assessment,
                       not an official warning or emergency prediction.
-                      Follow official government and local-authority
-                      instructions during real emergencies.
+                      A result indicating no elevated-risk pattern
+                      does not guarantee safety. Follow official
+                      government and local-authority instructions.
                     </p>
                   </div>
 
@@ -489,6 +543,104 @@
         </div>
 
 
+        <!-- ENVIRONMENTAL REFERENCE TABLE -->
+        <section class="predictor-reference-section">
+
+          <div class="predictor-section-heading">
+            <span class="panel-kicker">ENVIRONMENTAL REFERENCE</span>
+            <h2>Rainfall intensity reference</h2>
+            <p>
+              Reference categories for accumulated rainfall over
+              a 24-hour period. These categories do not independently
+              determine disaster occurrence.
+            </p>
+          </div>
+
+          <div class="predictor-panel reference-panel">
+
+            <div class="table-responsive">
+
+              <table class="table table-dark table-hover align-middle predictor-reference-table">
+
+                <thead>
+                  <tr>
+                    <th scope="col">Rainfall category</th>
+                    <th scope="col">Minimum (mm)</th>
+                    <th scope="col">Maximum (mm)</th>
+                    <th scope="col">Measurement period</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+
+                  <tr>
+                    <td>Very Light Rain</td>
+                    <td>0.1</td>
+                    <td>2.4</td>
+                    <td>24 hours</td>
+                  </tr>
+
+                  <tr>
+                    <td>Light Rain</td>
+                    <td>2.5</td>
+                    <td>15.5</td>
+                    <td>24 hours</td>
+                  </tr>
+
+                  <tr>
+                    <td>Moderate Rain</td>
+                    <td>15.6</td>
+                    <td>64.4</td>
+                    <td>24 hours</td>
+                  </tr>
+
+                  <tr>
+                    <td>Heavy Rain</td>
+                    <td>64.5</td>
+                    <td>115.5</td>
+                    <td>24 hours</td>
+                  </tr>
+
+                  <tr>
+                    <td>Very Heavy Rain</td>
+                    <td>115.6</td>
+                    <td>204.4</td>
+                    <td>24 hours</td>
+                  </tr>
+
+                  <tr>
+                    <td>Extremely Heavy Rain</td>
+                    <td>204.5</td>
+                    <td>Above 204.5</td>
+                    <td>24 hours</td>
+                  </tr>
+
+                </tbody>
+
+              </table>
+
+            </div>
+
+            <div class="reference-information">
+              <i class="bi bi-info-circle-fill"></i>
+
+              <p>
+                <strong>Important:</strong>
+                These are 24-hour reference categories.
+                Do not directly compare a 1-hour, 3-hour or other
+                duration measurement with this table.
+                Rainfall intensity alone does not establish a flood
+                or other disaster warning. Local geography, drainage,
+                river levels, soil saturation and official advisories
+                also matter.
+              </p>
+            </div>
+
+          </div>
+
+        </section>
+
+
         <!-- HOW IT WORKS -->
         <section class="predictor-how-section">
 
@@ -496,7 +648,7 @@
             <span class="panel-kicker">THE PROCESS</span>
             <h2>How the risk assessment works</h2>
             <p>
-              A simple process connecting environmental inputs
+              A process connecting environmental inputs
               with your trained machine-learning model.
             </p>
           </div>
@@ -511,8 +663,8 @@
                 </div>
                 <h3>Input conditions</h3>
                 <p>
-                  Provide rainfall, temperature and relative
-                  humidity values.
+                  Provide rainfall, its measurement period,
+                  temperature and relative humidity.
                 </p>
               </article>
             </div>
@@ -525,8 +677,8 @@
                 </div>
                 <h3>ML processing</h3>
                 <p>
-                  The backend processes the inputs using
-                  the configured trained model.
+                  The backend processes supported inputs
+                  using the configured trained model.
                 </p>
               </article>
             </div>
@@ -539,8 +691,8 @@
                 </div>
                 <h3>Review assessment</h3>
                 <p>
-                  View the model's result and relevant
-                  educational preparedness guidance.
+                  Review the model output, environmental
+                  references and preparedness guidance.
                 </p>
               </article>
             </div>
@@ -555,14 +707,11 @@
   </main>
 
 
-  <!-- FOOTER -->
   <div id="as-footer-root"></div>
 
 
-  <!-- Bootstrap -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
-  <!-- Existing prediction logic -->
   <script src="js/predictor.js"></script>
 
 </body>
