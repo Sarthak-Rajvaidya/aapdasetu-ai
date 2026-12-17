@@ -3,13 +3,13 @@
 ============================================================
 AAPDASETU AI - DISASTER RISK PREDICTOR
 File: Backend/app/api/predictor.py
-Version: 2.0.0
+Version: 2.1.0
 ============================================================
 
 Endpoint:
     POST /api/predict
 
-Features:
+Current model features:
     Rainfall
     Temperature
     Humidity
@@ -29,9 +29,12 @@ Model artifact:
 
 IMPORTANT:
     This is a binary environmental classification model.
-    It does not independently identify specific disasters.
+    It does not identify specific disasters.
 
-    It is an educational prototype, not an official
+    Rainfall duration is prepared as optional API context.
+    It is NOT currently a trained model feature.
+
+    This is an educational prototype, not an official
     emergency warning or forecasting system.
 ============================================================
 """
@@ -85,7 +88,7 @@ EXPECTED_MODEL_CLASSES = {0, 1}
 
 EXPECTED_SKLEARN_VERSION = "1.8.0"
 
-MODEL_VERSION = "2.0.0"
+MODEL_VERSION = "2.1.0"
 
 INPUT_LIMITS = {
     "rainfall": (0.0, 1000.0),
@@ -93,9 +96,14 @@ INPUT_LIMITS = {
     "humidity": (0.0, 100.0),
 }
 
+ALLOWED_RAINFALL_DURATIONS = {
+    1, 3, 6, 12, 24
+}
+
 DISCLAIMER = (
     "Educational assessment only. This system does not "
     "provide official disaster warnings or guarantee safety. "
+    "The model uses a limited environmental dataset. "
     "Follow government and local-authority advisories."
 )
 
@@ -114,12 +122,25 @@ _model_status = "not_loaded"
 
 
 # ============================================================
+# RESULT LABELS
+# ============================================================
+
+NO_ELEVATED_RISK = (
+    "No Elevated-Risk Pattern Identified"
+)
+
+ELEVATED_RISK = (
+    "Elevated Environmental Risk"
+)
+
+
+# ============================================================
 # RECOMMENDATIONS
 # ============================================================
 
 _RECOMMENDATIONS = {
 
-    "Normal Conditions": [
+    0: [
         "Continue monitoring official weather and "
         "disaster-management advisories.",
 
@@ -134,7 +155,7 @@ _RECOMMENDATIONS = {
         "that the area is safe.",
     ],
 
-    "Elevated Environmental Risk": [
+    1: [
         "Monitor official weather and disaster-management "
         "advisories frequently.",
 
@@ -160,16 +181,15 @@ _RECOMMENDATIONS = {
 # ============================================================
 
 """
-Reference rainfall categories for 24-hour accumulated rainfall.
+Informational 24-hour rainfall reference categories.
 
-The current API accepts rainfall in mm but does not collect
-the accumulation period.
+These categories are not model decision thresholds.
 
-Therefore, these categories are informational references
-only and are NOT applied automatically to user input.
+They are used only for contextual display when the user
+explicitly supplies a 24-hour rainfall measurement period.
 
-Verify the applicable IMD reference definitions before
-using these categories in a public-facing warning system.
+Verify official IMD definitions before using these values
+in a public-facing warning system.
 """
 
 RAINFALL_REFERENCE = [
@@ -178,42 +198,36 @@ RAINFALL_REFERENCE = [
         "category": "Very Light Rain",
         "minimum_mm": 0.1,
         "maximum_mm": 2.4,
-        "measurement_period": "24 hours",
     },
 
     {
         "category": "Light Rain",
         "minimum_mm": 2.5,
         "maximum_mm": 15.5,
-        "measurement_period": "24 hours",
     },
 
     {
         "category": "Moderate Rain",
         "minimum_mm": 15.6,
         "maximum_mm": 64.4,
-        "measurement_period": "24 hours",
     },
 
     {
         "category": "Heavy Rain",
         "minimum_mm": 64.5,
         "maximum_mm": 115.5,
-        "measurement_period": "24 hours",
     },
 
     {
         "category": "Very Heavy Rain",
         "minimum_mm": 115.6,
         "maximum_mm": 204.4,
-        "measurement_period": "24 hours",
     },
 
     {
         "category": "Extremely Heavy Rain",
         "minimum_mm": 204.5,
         "maximum_mm": None,
-        "measurement_period": "24 hours",
     },
 
 ]
@@ -228,10 +242,6 @@ def resolve_model_path() -> Path:
     Resolve the configured model path.
 
     Relative paths are resolved from the Backend directory.
-
-    The default model produced by train_model.py is:
-
-        Backend/app/ml/disaster_model.pkl
     """
 
     configured_path = getattr(
@@ -266,14 +276,7 @@ def resolve_model_path() -> Path:
 
 def validate_loaded_model(loaded_model):
     """
-    Validate the loaded model before making it available.
-
-    Checks:
-        1. predict() exists.
-        2. Expected feature names are present.
-        3. Expected binary classes are present.
-        4. Sample inference executes successfully.
-        5. Model output is binary.
+    Validate the trained model before making it available.
     """
 
     if not callable(
@@ -283,7 +286,6 @@ def validate_loaded_model(loaded_model):
             "Loaded model does not implement predict()."
         )
 
-    # Check feature names.
     model_features = getattr(
         loaded_model,
         "feature_names_in_",
@@ -292,8 +294,8 @@ def validate_loaded_model(loaded_model):
 
     if model_features is None:
         raise ValueError(
-            "Model does not contain feature_names_in_. "
-            "Retrain the model using the updated training pipeline."
+            "Model feature names are unavailable. "
+            "Retrain using the expected training pipeline."
         )
 
     actual_features = list(
@@ -307,7 +309,6 @@ def validate_loaded_model(loaded_model):
             f"received {actual_features}."
         )
 
-    # Check model classes.
     model_classes = getattr(
         loaded_model,
         "classes_",
@@ -331,13 +332,8 @@ def validate_loaded_model(loaded_model):
             f"received {actual_classes}."
         )
 
-    # Sample inference.
     sample_input = pd.DataFrame(
-        [[
-            100.0,
-            30.0,
-            70.0,
-        ]],
+        [[100.0, 30.0, 70.0]],
         columns=FEATURE_COLUMNS,
     )
 
@@ -354,12 +350,10 @@ def validate_loaded_model(loaded_model):
         sample_prediction[0]
     )
 
-    if not math.isfinite(prediction_value):
-        raise ValueError(
-            "Model returned a non-finite prediction."
-        )
-
-    if prediction_value not in EXPECTED_MODEL_CLASSES:
+    if (
+        not math.isfinite(prediction_value)
+        or prediction_value not in EXPECTED_MODEL_CLASSES
+    ):
         raise ValueError(
             f"Unexpected model prediction: {prediction_value}"
         )
@@ -377,12 +371,7 @@ def validate_loaded_model(loaded_model):
 
 def load_model():
     """
-    Load the trained Random Forest pipeline using joblib.
-
-    The model was trained using scikit-learn 1.8.0.
-
-    A version mismatch is treated as a model-loading error
-    rather than silently accepting an incompatible artifact.
+    Load the trained model and validate its compatibility.
     """
 
     global _model
@@ -411,9 +400,7 @@ def load_model():
             raise RuntimeError(
                 "Incompatible scikit-learn version. "
                 f"Expected {EXPECTED_SKLEARN_VERSION}, "
-                f"installed {current_version}. "
-                "Install the training version or retrain "
-                "the model using the installed version."
+                f"installed {current_version}."
             )
 
         model_path = resolve_model_path()
@@ -430,10 +417,8 @@ def load_model():
             model_path,
         )
 
-        # Capture and reject scikit-learn persistence warnings.
-        # This prevents silently loading an artifact created
-        # using another scikit-learn version.
         with warnings.catch_warnings(record=True) as caught:
+
             warnings.simplefilter("always")
 
             loaded_model = joblib.load(
@@ -481,9 +466,7 @@ def load_model():
 
         _model_status = "unavailable"
 
-        _model_load_error = str(
-            exc
-        )
+        _model_load_error = str(exc)
 
         logger.exception(
             "AapdaSetu ML model loading failed."
@@ -505,29 +488,13 @@ def validate_inputs(
     data: schemas.PredictRequest,
 ) -> dict:
     """
-    Validate environmental inputs.
-
-    Rainfall:
-        0 to 1000 mm
-
-    Temperature:
-        -50 to 65 Celsius
-
-    Humidity:
-        0 to 100 percent
-
-    These are broad application input limits, not
-    disaster-risk thresholds.
+    Validate the three existing model inputs.
     """
 
     raw_values = {
-
         "rainfall": data.rainfall,
-
         "temperature": data.temperature,
-
         "humidity": data.humidity,
-
     }
 
     validated_values = {}
@@ -535,10 +502,7 @@ def validate_inputs(
     for field, value in raw_values.items():
 
         try:
-
-            numeric_value = float(
-                value
-            )
+            numeric_value = float(value)
 
         except (
             TypeError,
@@ -554,9 +518,7 @@ def validate_inputs(
                 ),
             )
 
-        if not math.isfinite(
-            numeric_value
-        ):
+        if not math.isfinite(numeric_value):
 
             raise HTTPException(
                 status_code=422,
@@ -584,6 +546,62 @@ def validate_inputs(
 
 
 # ============================================================
+# OPTIONAL RAINFALL DURATION
+# ============================================================
+
+def get_rainfall_duration(
+    data: schemas.PredictRequest,
+) -> Optional[int]:
+    """
+    Read optional rainfall duration.
+
+    The current PredictRequest schema may not contain this
+    field yet. getattr() preserves backward compatibility.
+
+    Supported values:
+        1, 3, 6, 12, 24 hours
+
+    This value is contextual only. It is not a model feature.
+    """
+
+    raw_duration = getattr(
+        data,
+        "rainfall_duration_hours",
+        None,
+    )
+
+    if raw_duration is None:
+        return None
+
+    try:
+        duration = int(raw_duration)
+
+    except (
+        TypeError,
+        ValueError,
+        OverflowError,
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Rainfall duration must be a valid "
+                "number of hours."
+            ),
+        )
+
+    if duration not in ALLOWED_RAINFALL_DURATIONS:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Rainfall duration must be one of "
+                "1, 3, 6, 12 or 24 hours."
+            ),
+        )
+
+    return duration
+
+
+# ============================================================
 # MODEL INPUT PREPARATION
 # ============================================================
 
@@ -591,7 +609,10 @@ def create_model_input(
     values: dict,
 ) -> pd.DataFrame:
     """
-    Create model input with exact feature names and order.
+    Prepare the exact three features used during training.
+
+    Do not add rainfall duration until the model has been
+    retrained with that feature.
     """
 
     return pd.DataFrame(
@@ -623,7 +644,7 @@ def get_model_prediction(
             status_code=503,
             detail=(
                 "The machine-learning model is unavailable. "
-                "Check the backend model configuration."
+                "Check backend model configuration."
             ),
         )
 
@@ -637,9 +658,7 @@ def get_model_prediction(
             raw_prediction
         )
 
-        if not math.isfinite(
-            prediction_value
-        ):
+        if not math.isfinite(prediction_value):
             raise ValueError(
                 "Model returned a non-finite prediction."
             )
@@ -649,9 +668,10 @@ def get_model_prediction(
                 f"Unexpected prediction: {raw_prediction}"
             )
 
-        return int(
-            prediction_value
-        )
+        return int(prediction_value)
+
+    except HTTPException:
+        raise
 
     except Exception as exc:
 
@@ -677,36 +697,36 @@ def get_model_confidence(
     prediction: int,
 ) -> Optional[float]:
     """
-    Do not expose an uncalibrated probability as confidence.
+    Confidence is intentionally unavailable.
 
-    Random Forest predict_proba() outputs are not automatically
-    calibrated estimates of real-world disaster probability.
+    Uncalibrated Random Forest probabilities must not be
+    presented as real-world disaster probabilities.
 
-    Confidence remains None until calibration and independent
-    validation are established.
+    Keep None until appropriate calibration and independent
+    evaluation have been performed.
     """
 
     return None
 
 
 # ============================================================
-# BINARY RISK INTERPRETATION
+# BINARY RISK LABEL
 # ============================================================
 
 def determine_disaster_type(
     prediction: int,
 ) -> str:
     """
-    The model cannot identify a specific disaster type.
+    Retain the existing disaster_type response field
+    for frontend compatibility.
 
-    The existing response field disaster_type is retained
-    for compatibility with the current frontend.
+    This classifier does not identify specific disasters.
     """
 
     if prediction == 1:
-        return "Elevated Environmental Risk"
+        return ELEVATED_RISK
 
-    return "Normal Conditions"
+    return NO_ELEVATED_RISK
 
 
 # ============================================================
@@ -739,69 +759,120 @@ def generate_interpretation(
 
 
 # ============================================================
+# RAINFALL REFERENCE CLASSIFICATION
+# ============================================================
+
+def classify_24_hour_rainfall(
+    rainfall: float,
+) -> Optional[str]:
+    """
+    Find the matching informational 24-hour rainfall band.
+    """
+
+    for item in RAINFALL_REFERENCE:
+
+        minimum = item["minimum_mm"]
+        maximum = item["maximum_mm"]
+
+        if rainfall < minimum:
+            continue
+
+        if maximum is None or rainfall <= maximum:
+            return item["category"]
+
+    if rainfall == 0:
+        return "No Rainfall Recorded"
+
+    return None
+
+
+# ============================================================
 # ENVIRONMENTAL PARAMETER ANALYSIS
 # ============================================================
 
 def generate_parameter_analysis(
     values: dict,
+    rainfall_duration_hours: Optional[int] = None,
 ) -> list:
     """
-    Provide descriptive environmental parameter information.
+    Generate contextual descriptions.
 
-    No unsupported universal disaster thresholds are used.
+    No arbitrary universal disaster thresholds are applied.
     """
 
     rainfall = values["rainfall"]
-
     temperature = values["temperature"]
-
     humidity = values["humidity"]
+
+    # Rainfall interpretation depends on measurement duration.
+
+    if rainfall_duration_hours == 24:
+
+        rainfall_category = classify_24_hour_rainfall(
+            rainfall
+        )
+
+        rainfall_status = (
+            rainfall_category or "Reference unavailable"
+        )
+
+        rainfall_interpretation = (
+            "The supplied rainfall is reported over 24 hours. "
+            "Its category is an informational reference only "
+            "and is not an official local warning or model "
+            "prediction."
+        )
+
+    elif rainfall_duration_hours is not None:
+
+        rainfall_status = "Duration recorded"
+
+        rainfall_interpretation = (
+            f"Rainfall was measured over "
+            f"{rainfall_duration_hours} hour(s). "
+            "The available reference categories in this "
+            "prototype are for 24-hour accumulation and "
+            "cannot be directly applied."
+        )
+
+    else:
+
+        rainfall_status = "Duration unknown"
+
+        rainfall_interpretation = (
+            "Rainfall accumulation duration is not available. "
+            "A meaningful comparison with 24-hour rainfall "
+            "reference categories cannot be established."
+        )
 
     return [
 
         {
             "parameter": "Rainfall",
-
             "value": rainfall,
-
             "unit": "mm",
-
-            "status": "Duration Required",
-
-            "interpretation": (
-                "Rainfall accumulation duration has not been "
-                "provided. A valid comparison with 24-hour "
-                "rainfall reference categories cannot yet "
-                "be established."
-            ),
+            "status": rainfall_status,
+            "interpretation": rainfall_interpretation,
         },
 
         {
             "parameter": "Temperature",
-
             "value": temperature,
-
             "unit": "°C",
-
             "status": "Informational",
-
             "interpretation": (
                 "Ambient temperature recorded. Heat-related "
                 "risk assessment requires location, exposure "
-                "duration, humidity and appropriate "
-                "heat-health criteria."
+                "duration, humidity and suitable heat-health "
+                "criteria."
             ),
         },
 
         {
             "parameter": "Humidity",
-
             "value": humidity,
-
             "unit": "%",
-
             "status": "Informational",
-
             "interpretation": (
                 "Relative humidity recorded. Humidity alone "
                 "does not establish a flood, cyclone, storm "
@@ -813,22 +884,17 @@ def generate_parameter_analysis(
 
 
 # ============================================================
-# RAINFALL REFERENCE ANALYSIS
+# RAINFALL REFERENCE RESPONSE
 # ============================================================
 
 def generate_rainfall_reference(
     values: dict,
+    rainfall_duration_hours: Optional[int] = None,
 ) -> list:
     """
-    Return rainfall reference categories.
-
-    The input duration is unknown.
-
-    Therefore, the input rainfall is not assigned to
-    a 24-hour rainfall category.
+    Return reference categories without treating them as
+    model decision thresholds.
     """
-
-    rainfall_value = values["rainfall"]
 
     result = []
 
@@ -842,15 +908,16 @@ def generate_rainfall_reference(
 
             "maximum_mm": item["maximum_mm"],
 
-            "measurement_period": (
-                item["measurement_period"]
-            ),
+            "measurement_period": "24 hours",
 
             "applicability": (
-                "Reference only - input duration unknown."
+                "Informational 24-hour reference only."
+                if rainfall_duration_hours == 24
+                else "Not directly comparable: input duration "
+                     "is not 24 hours or is unknown."
             ),
 
-            "input_value_mm": rainfall_value,
+            "input_value_mm": values["rainfall"],
 
         })
 
@@ -871,8 +938,6 @@ def save_prediction_history(
 ):
     """
     Save prediction history using the existing database model.
-
-    Database failures are rolled back and logged.
     """
 
     try:
@@ -902,6 +967,10 @@ def save_prediction_history(
         db.add(history)
 
         db.commit()
+
+        db.refresh(history)
+
+        return history
 
     except SQLAlchemyError as exc:
 
@@ -934,7 +1003,7 @@ def predict(
 
     db: Session = Depends(get_db),
 
-    current_user = Depends(
+    current_user=Depends(
         get_current_user_optional
     ),
 
@@ -945,15 +1014,16 @@ def predict(
     Processing:
 
         1. Check model availability.
-        2. Validate input.
-        3. Prepare model features.
-        4. Execute ML inference.
-        5. Generate interpretation.
-        6. Generate parameter analysis.
-        7. Generate rainfall reference.
-        8. Generate preparedness recommendations.
-        9. Save prediction history.
-       10. Return structured response.
+        2. Validate environmental inputs.
+        3. Read optional rainfall duration.
+        4. Prepare trained model features.
+        5. Execute ML inference.
+        6. Generate risk interpretation.
+        7. Generate parameter analysis.
+        8. Generate rainfall references.
+        9. Generate recommendations.
+       10. Save prediction history.
+       11. Return structured response.
     """
 
     # --------------------------------------------------------
@@ -977,7 +1047,7 @@ def predict(
         )
 
     # --------------------------------------------------------
-    # 2. INPUT VALIDATION
+    # 2. ENVIRONMENTAL INPUT VALIDATION
     # --------------------------------------------------------
 
     values = validate_inputs(
@@ -985,7 +1055,15 @@ def predict(
     )
 
     # --------------------------------------------------------
-    # 3. MODEL INPUT
+    # 3. OPTIONAL RAINFALL DURATION
+    # --------------------------------------------------------
+
+    rainfall_duration_hours = get_rainfall_duration(
+        data
+    )
+
+    # --------------------------------------------------------
+    # 4. MODEL INPUT PREPARATION
     # --------------------------------------------------------
 
     input_df = create_model_input(
@@ -993,7 +1071,7 @@ def predict(
     )
 
     # --------------------------------------------------------
-    # 4. ML PREDICTION
+    # 5. ML PREDICTION
     # --------------------------------------------------------
 
     prediction = get_model_prediction(
@@ -1001,7 +1079,7 @@ def predict(
     )
 
     # --------------------------------------------------------
-    # 5. MODEL CONFIDENCE
+    # 6. MODEL CONFIDENCE
     # --------------------------------------------------------
 
     confidence = get_model_confidence(
@@ -1010,7 +1088,7 @@ def predict(
     )
 
     # --------------------------------------------------------
-    # 6. RISK CATEGORY
+    # 7. RESULT LABEL
     # --------------------------------------------------------
 
     disaster_type = determine_disaster_type(
@@ -1018,7 +1096,7 @@ def predict(
     )
 
     # --------------------------------------------------------
-    # 7. RISK INTERPRETATION
+    # 8. RISK INTERPRETATION
     # --------------------------------------------------------
 
     risk_interpretation = generate_interpretation(
@@ -1026,31 +1104,33 @@ def predict(
     )
 
     # --------------------------------------------------------
-    # 8. PARAMETER ANALYSIS
+    # 9. PARAMETER ANALYSIS
     # --------------------------------------------------------
 
     parameter_analysis = generate_parameter_analysis(
-        values
+        values,
+        rainfall_duration_hours,
     )
 
     # --------------------------------------------------------
-    # 9. RAINFALL REFERENCE
+    # 10. RAINFALL REFERENCE
     # --------------------------------------------------------
 
     rainfall_reference = generate_rainfall_reference(
-        values
+        values,
+        rainfall_duration_hours,
     )
 
     # --------------------------------------------------------
-    # 10. RECOMMENDATIONS
+    # 11. RECOMMENDATIONS
     # --------------------------------------------------------
 
     recommended_steps = _RECOMMENDATIONS[
-        disaster_type
+        prediction
     ]
 
     # --------------------------------------------------------
-    # 11. DATABASE HISTORY
+    # 12. DATABASE HISTORY
     # --------------------------------------------------------
 
     save_prediction_history(
@@ -1063,14 +1143,16 @@ def predict(
     )
 
     # --------------------------------------------------------
-    # 12. RESPONSE
+    # 13. RESPONSE
     # --------------------------------------------------------
 
     logger.info(
-        "Prediction completed successfully. "
-        "Prediction=%s ModelVersion=%s",
+        "Prediction completed. "
+        "Prediction=%s ModelVersion=%s "
+        "RainfallDuration=%s",
         prediction,
         MODEL_VERSION,
+        rainfall_duration_hours,
     )
 
     return schemas.PredictResponse(
