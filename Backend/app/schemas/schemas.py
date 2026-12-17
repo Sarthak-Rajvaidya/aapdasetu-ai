@@ -8,6 +8,7 @@ from pydantic import (
     EmailStr,
     Field,
     field_validator,
+    model_validator,
 )
 
 
@@ -202,35 +203,37 @@ class SimulationResultOut(BaseModel):
 
 
 # ============================================================
-# AI DISASTER RISK PREDICTOR
+# MULTI-HAZARD PREDICTOR - REQUEST MODELS
 # ============================================================
 
 class PredictRequest(BaseModel):
     """
-    Environmental input values for the current
-    binary environmental classification model.
+    Multi-hazard environmental assessment request.
 
-    Model features:
-        1. Rainfall (mm)
-        2. Temperature (degrees Celsius)
-        3. Humidity (percentage)
+    The original three fields remain mandatory:
 
-    Important:
-        These three inputs do not independently identify
-        a specific disaster.
+        rainfall
+        temperature
+        humidity
 
-        Application input limits are not disaster thresholds.
+    All additional hazard-specific measurements are optional.
+
+    IMPORTANT:
+        Optional inputs do not automatically produce
+        validated predictions. Each hazard requires an
+        appropriate trained model or a clearly identified
+        contextual assessment method.
     """
+
+    # --------------------------------------------------------
+    # GENERAL ENVIRONMENTAL INPUTS
+    # --------------------------------------------------------
 
     rainfall: float = Field(
         ...,
         ge=0,
         le=1000,
-        description=(
-            "Rainfall amount in millimetres. "
-            "The accumulation period must be considered "
-            "when interpreting this measurement."
-        ),
+        description="Rainfall accumulation in millimetres.",
         examples=[120.0],
     )
 
@@ -238,9 +241,7 @@ class PredictRequest(BaseModel):
         ...,
         ge=-50,
         le=65,
-        description=(
-            "Ambient air temperature in degrees Celsius."
-        ),
+        description="Ambient temperature in degrees Celsius.",
         examples=[32.0],
     )
 
@@ -248,51 +249,444 @@ class PredictRequest(BaseModel):
         ...,
         ge=0,
         le=100,
-        description=(
-            "Relative atmospheric humidity percentage."
-        ),
+        description="Relative humidity percentage.",
         examples=[75.0],
     )
+
+    rainfall_duration_hours: Optional[int] = Field(
+        default=None,
+        description=(
+            "Rainfall accumulation period in hours. "
+            "Supported values: 1, 3, 6, 12, 24."
+        ),
+    )
+
+    # --------------------------------------------------------
+    # LOCATION INPUTS
+    # --------------------------------------------------------
+
+    state: Optional[str] = Field(
+        default=None,
+        max_length=100,
+        description="Indian state or region.",
+    )
+
+    district: Optional[str] = Field(
+        default=None,
+        max_length=100,
+        description="District or local administrative area.",
+    )
+
+    location: Optional[str] = Field(
+        default=None,
+        max_length=200,
+        description="Location or observation station name.",
+    )
+
+    latitude: Optional[float] = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="Geographical latitude.",
+    )
+
+    longitude: Optional[float] = Field(
+        default=None,
+        ge=-180,
+        le=180,
+        description="Geographical longitude.",
+    )
+
+    # --------------------------------------------------------
+    # FLOOD ASSESSMENT INPUTS
+    # --------------------------------------------------------
+
+    river_level_m: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description=(
+            "Observed river or water level in metres. "
+            "Must be interpreted against the local gauge datum."
+        ),
+    )
+
+    soil_moisture_pct: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Measured soil moisture percentage.",
+    )
+
+    # --------------------------------------------------------
+    # CYCLONE ASSESSMENT INPUTS
+    # --------------------------------------------------------
+
+    wind_speed_kmh: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=500,
+        description="Observed wind speed in kilometres per hour.",
+    )
+
+    atmospheric_pressure_hpa: Optional[float] = Field(
+        default=None,
+        ge=800,
+        le=1100,
+        description="Observed atmospheric pressure in hPa.",
+    )
+
+    sea_surface_temperature_c: Optional[float] = Field(
+        default=None,
+        ge=-5,
+        le=45,
+        description="Sea surface temperature in degrees Celsius.",
+    )
+
+    coastal_distance_km: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=20000,
+        description="Distance from the coast in kilometres.",
+    )
+
+    # --------------------------------------------------------
+    # EARTHQUAKE / SEISMIC INPUTS
+    # --------------------------------------------------------
+
+    seismic_magnitude: Optional[float] = Field(
+        default=None,
+        ge=-2,
+        le=10,
+        description=(
+            "Magnitude of an observed seismic event. "
+            "Not a prediction of a future earthquake."
+        ),
+    )
+
+    earthquake_depth_km: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=1000,
+        description="Observed earthquake focal depth in kilometres.",
+    )
+
+    epicentral_distance_km: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=20000,
+        description="Distance from the observed earthquake epicentre.",
+    )
+
+    pga_g: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=10,
+        description=(
+            "Observed peak ground acceleration in units of g."
+        ),
+    )
+
+    pgv_cm_s: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=1000,
+        description=(
+            "Observed peak ground velocity in centimetres per second."
+        ),
+    )
+
+    # --------------------------------------------------------
+    # LANDSLIDE ASSESSMENT INPUTS
+    # --------------------------------------------------------
+
+    slope_angle_degrees: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=90,
+        description="Measured terrain slope angle in degrees.",
+    )
+
+    antecedent_rainfall_mm: Optional[float] = Field(
+        default=None,
+        ge=0,
+        le=5000,
+        description=(
+            "Accumulated rainfall over a documented prior period."
+        ),
+    )
+
+    soil_type: Optional[str] = Field(
+        default=None,
+        max_length=100,
+        description="Observed or mapped soil type.",
+    )
+
+    # --------------------------------------------------------
+    # HEATWAVE ASSESSMENT INPUTS
+    # --------------------------------------------------------
+
+    maximum_temperature_c: Optional[float] = Field(
+        default=None,
+        ge=-50,
+        le=65,
+        description="Observed daily maximum temperature.",
+    )
+
+    consecutive_hot_days: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=365,
+        description="Number of consecutive unusually hot days.",
+    )
+
+    # --------------------------------------------------------
+    # DROUGHT ASSESSMENT INPUTS
+    # --------------------------------------------------------
+
+    rainfall_deficit_pct: Optional[float] = Field(
+        default=None,
+        ge=-100,
+        le=100,
+        description=(
+            "Rainfall departure from the relevant long-term "
+            "normal, expressed as a percentage."
+        ),
+    )
+
+    # --------------------------------------------------------
+    # VALIDATION
+    # --------------------------------------------------------
 
     @field_validator(
         "rainfall",
         "temperature",
         "humidity",
+        "latitude",
+        "longitude",
+        "river_level_m",
+        "soil_moisture_pct",
+        "wind_speed_kmh",
+        "atmospheric_pressure_hpa",
+        "sea_surface_temperature_c",
+        "coastal_distance_km",
+        "seismic_magnitude",
+        "earthquake_depth_km",
+        "epicentral_distance_km",
+        "pga_g",
+        "pgv_cm_s",
+        "slope_angle_degrees",
+        "antecedent_rainfall_mm",
+        "maximum_temperature_c",
+        "rainfall_deficit_pct",
+        mode="before",
     )
     @classmethod
-    def validate_finite_environmental_values(
-        cls,
-        value: float,
-    ) -> float:
-        if not math.isfinite(value):
+    def validate_finite_measurements(cls, value):
+        if value is None:
+            return value
+
+        numeric_value = float(value)
+
+        if not math.isfinite(numeric_value):
             raise ValueError(
-                "Environmental values must be finite numbers."
+                "Measurement values must be finite numbers."
+            )
+
+        return numeric_value
+
+    @field_validator("rainfall_duration_hours")
+    @classmethod
+    def validate_rainfall_duration(
+        cls,
+        value: Optional[int],
+    ) -> Optional[int]:
+
+        if value is not None and value not in {1, 3, 6, 12, 24}:
+            raise ValueError(
+                "Rainfall duration must be 1, 3, 6, 12 or 24 hours."
             )
 
         return value
+
+    @field_validator("soil_type")
+    @classmethod
+    def validate_soil_type(
+        cls,
+        value: Optional[str],
+    ) -> Optional[str]:
+
+        if value is None:
+            return None
+
+        value = value.strip()
+
+        if not value:
+            return None
+
+        return value
+
+    @field_validator(
+        "state",
+        "district",
+        "location",
+    )
+    @classmethod
+    def clean_location_fields(
+        cls,
+        value: Optional[str],
+    ) -> Optional[str]:
+
+        if value is None:
+            return None
+
+        value = value.strip()
+
+        return value or None
+
+    @model_validator(mode="after")
+    def validate_coordinate_pair(self):
+        if (
+            self.latitude is not None
+            and self.longitude is None
+        ):
+            raise ValueError(
+                "Longitude is required when latitude is supplied."
+            )
+
+        if (
+            self.longitude is not None
+            and self.latitude is None
+        ):
+            raise ValueError(
+                "Latitude is required when longitude is supplied."
+            )
+
+        return self
+
+
+# ============================================================
+# MULTI-HAZARD PREDICTOR - RESPONSE MODELS
+# ============================================================
+
+class HazardAssessment(BaseModel):
+    """
+    Assessment for one specific hazard.
+
+    status:
+        Human-readable assessment status.
+
+    screening_level:
+        Descriptive screening category, not automatically
+        a calibrated probability or official warning.
+
+    assessment_available:
+        True only when the current assessment method has
+        enough information to produce its stated result.
+    """
+
+    hazard: str = Field(
+        ...,
+        min_length=1,
+        max_length=100,
+    )
+
+    status: str = Field(
+        ...,
+        min_length=1,
+        max_length=150,
+    )
+
+    screening_level: str = Field(
+        ...,
+        min_length=1,
+        max_length=150,
+    )
+
+    basis: str = ""
+
+    message: str = ""
+
+    assessment_available: bool = False
+
+
+class HazardAlert(BaseModel):
+    """
+    Contextual alert generated from an assessment.
+
+    This is not an official government emergency warning.
+    """
+
+    hazard: str = Field(
+        ...,
+        min_length=1,
+        max_length=100,
+    )
+
+    severity: str = Field(
+        ...,
+        min_length=1,
+        max_length=100,
+    )
+
+    message: str = Field(
+        ...,
+        min_length=1,
+    )
+
+
+class HazardScreening(BaseModel):
+    """
+    Structured multi-hazard screening response.
+    """
+
+    assessment_type: str = (
+        "Contextual hazard screening"
+    )
+
+    hazards: List[HazardAssessment] = Field(
+        default_factory=list
+    )
+
+    alerts: List[HazardAlert] = Field(
+        default_factory=list
+    )
+
+    hazards_assessed: int = Field(
+        default=0,
+        ge=0,
+    )
+
+    hazards_requiring_more_data: int = Field(
+        default=0,
+        ge=0,
+    )
+
+    disclaimer: str = (
+        "Contextual assessment only. Not an official warning."
+    )
 
 
 class PredictResponse(BaseModel):
     """
     Structured response returned by AapdaSetu AI.
 
-    prediction_label:
-        0 = No elevated-risk pattern identified.
-        1 = Elevated-risk pattern identified.
+    Legacy fields are retained for compatibility.
 
-    disaster_type:
-        Compatibility field retained for the existing frontend.
-        It does not represent a specific disaster classification.
+    New field:
+        hazard_screening
 
-    model_confidence:
-        Nullable. Uncalibrated model probabilities must not
-        be presented as real-world disaster probabilities.
+    This contains separate assessments for individual hazards.
     """
+
+    # --------------------------------------------------------
+    # LEGACY BINARY MODEL RESPONSE
+    # --------------------------------------------------------
 
     prediction_label: Literal[0, 1] = Field(
         ...,
         description=(
-            "Binary environmental model output. "
+            "Legacy binary environmental model output. "
             "0 means no elevated-risk pattern identified. "
             "1 means elevated-risk pattern identified."
         ),
@@ -303,9 +697,8 @@ class PredictResponse(BaseModel):
         min_length=1,
         max_length=100,
         description=(
-            "Descriptive environmental classification label. "
-            "The current model does not identify specific "
-            "disaster types."
+            "Legacy environmental classification label. "
+            "Not a specific disaster prediction."
         ),
     )
 
@@ -318,6 +711,10 @@ class PredictResponse(BaseModel):
             "Null when reliable calibration is unavailable."
         ),
     )
+
+    # --------------------------------------------------------
+    # GENERAL ASSESSMENT
+    # --------------------------------------------------------
 
     risk_interpretation: str = Field(
         ...,
@@ -336,11 +733,23 @@ class PredictResponse(BaseModel):
         default_factory=list
     )
 
+    # --------------------------------------------------------
+    # NEW STRUCTURED MULTI-HAZARD RESPONSE
+    # --------------------------------------------------------
+
+    hazard_screening: Optional[HazardScreening] = Field(
+        default=None,
+        description=(
+            "Separate hazard assessments and contextual alerts. "
+            "Will be populated by the updated predictor endpoint."
+        ),
+    )
+
     disclaimer: str = (
-        "Educational assessment only. This application is "
-        "not an official disaster warning or emergency "
-        "forecasting system. Follow government and local "
-        "authority advisories."
+        "Educational multi-hazard assessment only. This "
+        "application is not an official disaster warning or "
+        "emergency forecasting system. Follow government and "
+        "local-authority advisories."
     )
 
 
