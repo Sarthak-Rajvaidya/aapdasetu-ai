@@ -24,7 +24,7 @@ disaster forecasting or warning system.
 
 import logging
 import math
-import pickle
+import joblib
 from pathlib import Path
 from typing import Any, Dict, Optional
 
