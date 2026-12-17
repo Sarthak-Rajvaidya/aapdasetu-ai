@@ -1,0 +1,173 @@
+{
+    "project": "AapdaSetu AI",
+    "model_type": "RandomForestClassifier",
+    "features": [
+        "Rainfall",
+        "Temperature",
+        "Humidity"
+    ],
+    "target": "Occurred",
+    "records": 80,
+    "years": [
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023
+    ],
+    "class_distribution": {
+        "1": 49,
+        "0": 31
+    },
+    "evaluation": {
+        "accuracy": 0.9625,
+        "balanced_accuracy": 0.9575378538512178,
+        "precision": 0.96,
+        "recall": 0.9795918367346939,
+        "f1_score": 0.9696969696969697,
+        "confusion_matrix": [
+            [
+                29,
+                2
+            ],
+            [
+                1,
+                48
+            ]
+        ],
+        "classification_report": {
+            "No recorded occurrence": {
+                "precision": 0.9666666666666667,
+                "recall": 0.9354838709677419,
+                "f1-score": 0.9508196721311475,
+                "support": 31.0
+            },
+            "Recorded occurrence": {
+                "precision": 0.96,
+                "recall": 0.9795918367346939,
+                "f1-score": 0.9696969696969697,
+                "support": 49.0
+            },
+            "accuracy": 0.9625,
+            "macro avg": {
+                "precision": 0.9633333333333334,
+                "recall": 0.9575378538512178,
+                "f1-score": 0.9602583209140586,
+                "support": 80.0
+            },
+            "weighted avg": {
+                "precision": 0.9625833333333332,
+                "recall": 0.9625,
+                "f1-score": 0.9623820168902135,
+                "support": 80.0
+            }
+        },
+        "fold_results": [
+            {
+                "fold": 1,
+                "training_years": [
+                    2014,
+                    2015,
+                    2016,
+                    2017,
+                    2019,
+                    2020,
+                    2021,
+                    2022
+                ],
+                "validation_years": [
+                    2018,
+                    2023
+                ],
+                "accuracy": 1.0
+            },
+            {
+                "fold": 2,
+                "training_years": [
+                    2014,
+                    2015,
+                    2016,
+                    2018,
+                    2019,
+                    2020,
+                    2021,
+                    2023
+                ],
+                "validation_years": [
+                    2017,
+                    2022
+                ],
+                "accuracy": 1.0
+            },
+            {
+                "fold": 3,
+                "training_years": [
+                    2014,
+                    2015,
+                    2017,
+                    2018,
+                    2019,
+                    2020,
+                    2022,
+                    2023
+                ],
+                "validation_years": [
+                    2016,
+                    2021
+                ],
+                "accuracy": 0.9375
+            },
+            {
+                "fold": 4,
+                "training_years": [
+                    2014,
+                    2016,
+                    2017,
+                    2018,
+                    2019,
+                    2021,
+                    2022,
+                    2023
+                ],
+                "validation_years": [
+                    2015,
+                    2020
+                ],
+                "accuracy": 0.875
+            },
+            {
+                "fold": 5,
+                "training_years": [
+                    2015,
+                    2016,
+                    2017,
+                    2018,
+                    2020,
+                    2021,
+                    2022,
+                    2023
+                ],
+                "validation_years": [
+                    2014,
+                    2019
+                ],
+                "accuracy": 1.0
+            }
+        ],
+        "validation_method": "GroupKFold grouped by Year"
+    },
+    "limitations": [
+        "Small dataset with only 80 records.",
+        "Dataset provenance and event-label verification have not been independently established.",
+        "Rainfall accumulation duration is not documented.",
+        "Only three environmental input features are used.",
+        "Binary occurrence classification does not identify the type of disaster.",
+        "Cross-validation results are exploratory and do not establish real-world forecasting performance.",
+        "The final model is trained on all available records and is not independently tested."
+    ]
+}

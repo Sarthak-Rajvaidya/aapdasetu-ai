@@ -258,28 +258,23 @@ class PredictRequest(BaseModel):
         return value
 
 
+
 class PredictResponse(BaseModel):
     """
-    Response returned by the AapdaSetu ML predictor.
+    Response returned by AapdaSetu AI.
 
-    prediction_label:
-        0 = No elevated risk identified by the model
-        1 = Elevated risk identified by the model
-
-    model_confidence:
-        Probability associated with the predicted class,
-        when the trained estimator supports predict_proba().
+    ML output and environmental reference analysis
+    are deliberately kept separate.
     """
 
     prediction_label: Literal[0, 1]
 
     disaster_type: str
 
-    model_confidence: Optional[float] = Field(
-        default=None,
-        ge=0,
-        le=1,
-    )
+    # Deliberately nullable.
+    # Raw Random Forest probabilities are not automatically
+    # calibrated real-world probabilities.
+    model_confidence: Optional[float] = None
 
     risk_interpretation: str
 
@@ -287,11 +282,21 @@ class PredictResponse(BaseModel):
         default_factory=list
     )
 
-    disclaimer: str = (
-        "Educational risk assessment — not an official "
-        "emergency warning. Always follow official "
-        "government and local-authority advisories."
+    parameter_analysis: List[dict] = Field(
+        default_factory=list
     )
+
+    rainfall_reference: List[dict] = Field(
+        default_factory=list
+    )
+
+    disclaimer: str = (
+        "Educational assessment only. This application is "
+        "not an official disaster warning or emergency "
+        "forecasting system. Follow government and local "
+        "authority advisories."
+    )
+
 
 
 # ============================================================
