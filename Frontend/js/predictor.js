@@ -6,24 +6,24 @@
    API:
    POST /api/predict
 
-   Expected response:
-   {
-     disaster_type: string,
-     risk_interpretation: string,
-     model_confidence: number | null,
-     recommended_steps: string[]
-   }
+   Currently supported model inputs:
+   - rainfall
+   - temperature
+   - humidity
 
-   Existing authentication and API integration are preserved.
+   Rainfall duration is collected by the frontend for context.
+   It will become a model input after the backend schema and
+   training pipeline are updated.
+
    ============================================================ */
 
 "use strict";
+
 
 /* ============================================================
    STATE
    ============================================================ */
 
-let _lastDisasterType = null;
 let _lastPrediction = null;
 let _isPredicting = false;
 
@@ -36,6 +36,7 @@ const predictorElements = {
   form: document.getElementById("predictForm"),
 
   rainfall: document.getElementById("rainfall"),
+  rainfallDuration: document.getElementById("rainfallDuration"),
   temperature: document.getElementById("temperature"),
   humidity: document.getElementById("humidity"),
 
@@ -52,9 +53,12 @@ const predictorElements = {
 
   recommendedSteps: document.getElementById("resSteps"),
 
+  parameterAnalysis: document.getElementById("resParameterAnalysis"),
+
   askAiButton: document.getElementById("askAiBtn"),
 
   resultRainfall: document.getElementById("resultRainfall"),
+  resultRainfallDuration: document.getElementById("resultRainfallDuration"),
   resultTemperature: document.getElementById("resultTemperature"),
   resultHumidity: document.getElementById("resultHumidity")
 };
@@ -84,6 +88,11 @@ const PREDICTOR_CONFIG = {
     max: 100,
     label: "Humidity",
     unit: "%"
+  },
+
+  rainfallDuration: {
+    allowedValues: ["1", "3", "6", "12", "24"],
+    label: "Rainfall measurement period"
   }
 };
 
@@ -94,6 +103,7 @@ const PREDICTOR_CONFIG = {
 
 document.addEventListener("DOMContentLoaded", initializePredictor);
 
+
 function initializePredictor() {
   if (!predictorElements.form) {
     console.error(
@@ -102,14 +112,17 @@ function initializePredictor() {
     return;
   }
 
-  if (
-    !predictorElements.rainfall ||
-    !predictorElements.temperature ||
-    !predictorElements.humidity ||
-    !predictorElements.button
-  ) {
+  const requiredElements = [
+    predictorElements.rainfall,
+    predictorElements.rainfallDuration,
+    predictorElements.temperature,
+    predictorElements.humidity,
+    predictorElements.button
+  ];
+
+  if (requiredElements.some(element => !element)) {
     console.error(
-      "[AapdaSetu Predictor] One or more required form elements are missing."
+      "[AapdaSetu Predictor] Required form elements are missing."
     );
     return;
   }
@@ -121,6 +134,11 @@ function initializePredictor() {
 
   predictorElements.form.addEventListener(
     "input",
+    handleInputChange
+  );
+
+  predictorElements.form.addEventListener(
+    "change",
     handleInputChange
   );
 
@@ -138,17 +156,26 @@ function initializePredictor() {
 
 
 /* ============================================================
-   INPUT VALIDATION
+   INPUT COLLECTION
    ============================================================ */
 
 function getInputValues() {
   return {
     rainfall: predictorElements.rainfall.value.trim(),
+
+    rainfallDuration:
+      predictorElements.rainfallDuration.value.trim(),
+
     temperature: predictorElements.temperature.value.trim(),
+
     humidity: predictorElements.humidity.value.trim()
   };
 }
 
+
+/* ============================================================
+   NUMERIC INPUT VALIDATION
+   ============================================================ */
 
 function validateInput(field, rawValue) {
   const config = PREDICTOR_CONFIG[field];
@@ -172,7 +199,8 @@ function validateInput(field, rawValue) {
   if (!Number.isFinite(value)) {
     return {
       valid: false,
-      message: `Enter a valid ${config.label.toLowerCase()} value.`
+      message:
+        `Enter a valid ${config.label.toLowerCase()} value.`
     };
   }
 
@@ -180,7 +208,8 @@ function validateInput(field, rawValue) {
     return {
       valid: false,
       message:
-        `${config.label} must be between ${config.min} and ${config.max} ${config.unit}.`
+        `${config.label} must be between ` +
+        `${config.min} and ${config.max} ${config.unit}.`
     };
   }
 
@@ -190,6 +219,39 @@ function validateInput(field, rawValue) {
   };
 }
 
+
+/* ============================================================
+   RAINFALL DURATION VALIDATION
+   ============================================================ */
+
+function validateRainfallDuration(rawValue) {
+  const allowed =
+    PREDICTOR_CONFIG.rainfallDuration.allowedValues;
+
+  if (!rawValue) {
+    return {
+      valid: false,
+      message: "Please select the rainfall measurement period."
+    };
+  }
+
+  if (!allowed.includes(rawValue)) {
+    return {
+      valid: false,
+      message: "Select a valid rainfall measurement period."
+    };
+  }
+
+  return {
+    valid: true,
+    value: Number(rawValue)
+  };
+}
+
+
+/* ============================================================
+   FORM VALIDATION
+   ============================================================ */
 
 function validateForm() {
   const values = getInputValues();
@@ -221,11 +283,40 @@ function validateForm() {
     }
   });
 
-  if (!isValid) {
-    if (firstInvalidField) {
-      firstInvalidField.reportValidity();
-      firstInvalidField.focus();
+
+  // Validate rainfall duration.
+
+  const durationResult =
+    validateRainfallDuration(values.rainfallDuration);
+
+  if (!durationResult.valid) {
+    isValid = false;
+
+    predictorElements.rainfallDuration.setCustomValidity(
+      durationResult.message
+    );
+
+    predictorElements.rainfallDuration.classList.add(
+      "is-invalid"
+    );
+
+    if (!firstInvalidField) {
+      firstInvalidField =
+        predictorElements.rainfallDuration;
     }
+
+  } else {
+    predictorElements.rainfallDuration.setCustomValidity("");
+
+    predictorElements.rainfallDuration.classList.remove(
+      "is-invalid"
+    );
+  }
+
+
+  if (!isValid && firstInvalidField) {
+    firstInvalidField.reportValidity();
+    firstInvalidField.focus();
 
     showNotification(
       "Please correct the highlighted input fields.",
@@ -237,19 +328,26 @@ function validateForm() {
 }
 
 
+/* ============================================================
+   INPUT CHANGE HANDLER
+   ============================================================ */
+
 function handleInputChange(event) {
   const element = event.target;
 
   if (!element || !element.id) return;
 
-  if (
-    element.id === "rainfall" ||
-    element.id === "temperature" ||
-    element.id === "humidity"
-  ) {
-    element.setCustomValidity("");
-    element.classList.remove("is-invalid");
-  }
+  const allowedIds = [
+    "rainfall",
+    "rainfallDuration",
+    "temperature",
+    "humidity"
+  ];
+
+  if (!allowedIds.includes(element.id)) return;
+
+  element.setCustomValidity("");
+  element.classList.remove("is-invalid");
 }
 
 
@@ -266,19 +364,52 @@ async function handlePrediction(event) {
 
   const values = getInputValues();
 
-  const rainfall = validateInput("rainfall", values.rainfall);
-  const temperature = validateInput("temperature", values.temperature);
-  const humidity = validateInput("humidity", values.humidity);
+  const rainfall =
+    validateInput("rainfall", values.rainfall);
 
-  if (!rainfall.valid || !temperature.valid || !humidity.valid) {
+  const temperature =
+    validateInput("temperature", values.temperature);
+
+  const humidity =
+    validateInput("humidity", values.humidity);
+
+  const rainfallDuration =
+    validateRainfallDuration(values.rainfallDuration);
+
+
+  if (
+    !rainfall.valid ||
+    !temperature.valid ||
+    !humidity.valid ||
+    !rainfallDuration.valid
+  ) {
     return;
   }
+
+
+  /*
+   * IMPORTANT:
+   * The current backend schema accepts only these three
+   * model features. Do not send rainfall_duration_hours
+   * until the backend schema is updated.
+   */
 
   const payload = {
     rainfall: rainfall.value,
     temperature: temperature.value,
     humidity: humidity.value
   };
+
+
+  // Keep duration as contextual frontend information.
+
+  const displayInputs = {
+    rainfall: rainfall.value,
+    rainfallDuration: rainfallDuration.value,
+    temperature: temperature.value,
+    humidity: humidity.value
+  };
+
 
   setLoadingState(true);
 
@@ -299,12 +430,11 @@ async function handlePrediction(event) {
 
     validatePredictionResponse(result);
 
-    renderPrediction(result, payload);
+    renderPrediction(result, displayInputs);
 
-    _lastDisasterType = result.disaster_type;
     _lastPrediction = {
-      disasterType: result.disaster_type,
-      inputs: payload
+      result: result,
+      inputs: displayInputs
     };
 
     showNotification(
@@ -349,7 +479,7 @@ function validatePredictionResponse(result) {
     !result.disaster_type.trim()
   ) {
     throw new Error(
-      "The model response is missing the disaster classification."
+      "The model response is missing its classification label."
     );
   }
 
@@ -373,9 +503,10 @@ function validatePredictionResponse(result) {
     );
   }
 
-  if (result.model_confidence !== null &&
-      result.model_confidence !== undefined) {
-
+  if (
+    result.model_confidence !== null &&
+    result.model_confidence !== undefined
+  ) {
     const confidence = Number(result.model_confidence);
 
     if (
@@ -388,11 +519,29 @@ function validatePredictionResponse(result) {
       );
     }
   }
+
+  if (
+    result.prediction_label !== undefined &&
+    ![0, 1].includes(Number(result.prediction_label))
+  ) {
+    throw new Error(
+      "The model returned an invalid prediction label."
+    );
+  }
+
+  if (
+    result.parameter_analysis !== undefined &&
+    !Array.isArray(result.parameter_analysis)
+  ) {
+    throw new Error(
+      "The model returned invalid parameter analysis."
+    );
+  }
 }
 
 
 /* ============================================================
-   RENDER PREDICTION
+   PREDICTION RENDERING
    ============================================================ */
 
 function renderPrediction(result, inputs) {
@@ -404,20 +553,54 @@ function renderPrediction(result, inputs) {
 
   renderInputSummary(inputs);
 
+  renderParameterAnalysis(result.parameter_analysis);
+
   showResultPanel();
 }
 
 
+/* ============================================================
+   BASIC RESULT
+   ============================================================ */
+
 function renderBasicResult(result) {
   if (predictorElements.disasterType) {
     predictorElements.disasterType.textContent =
-      result.disaster_type;
+      getSafeAssessmentLabel(result);
   }
 
   if (predictorElements.interpretation) {
     predictorElements.interpretation.textContent =
       result.risk_interpretation;
   }
+}
+
+
+/*
+ * The existing model is a binary environmental-risk classifier.
+ * Avoid displaying "Normal Conditions" for class 0 because
+ * it could incorrectly imply that conditions are safe.
+ */
+
+function getSafeAssessmentLabel(result) {
+  const label = result.prediction_label;
+
+  if (Number(label) === 0) {
+    return "No Elevated-Risk Pattern Identified";
+  }
+
+  if (Number(label) === 1) {
+    return "Elevated-Risk Pattern Identified";
+  }
+
+  const originalLabel =
+    String(result.disaster_type || "").trim();
+
+  if (originalLabel.toLowerCase() === "normal conditions") {
+    return "No Elevated-Risk Pattern Identified";
+  }
+
+  return originalLabel || "Model Assessment";
 }
 
 
@@ -460,7 +643,7 @@ function renderConfidence(confidence) {
 
 
 /* ============================================================
-   PREPAREDNESS RECOMMENDATIONS
+   RECOMMENDED PREPAREDNESS STEPS
    ============================================================ */
 
 function renderRecommendedSteps(steps) {
@@ -474,7 +657,7 @@ function renderRecommendedSteps(steps) {
     const item = document.createElement("li");
 
     item.textContent =
-      "No specific preparedness steps were provided by the model.";
+      "Continue monitoring official weather and disaster-management advisories.";
 
     list.appendChild(item);
     return;
@@ -483,10 +666,95 @@ function renderRecommendedSteps(steps) {
   steps.forEach(step => {
     const item = document.createElement("li");
 
-    // textContent prevents HTML/script injection from API data.
     item.textContent = step;
 
     list.appendChild(item);
+  });
+}
+
+
+/* ============================================================
+   PARAMETER ANALYSIS
+   ============================================================ */
+
+function renderParameterAnalysis(analysis) {
+  const container = predictorElements.parameterAnalysis;
+
+  if (!container) return;
+
+  container.replaceChildren();
+
+  if (!Array.isArray(analysis) || analysis.length === 0) {
+    const message = document.createElement("p");
+
+    message.className = "field-helper";
+
+    message.textContent =
+      "Parameter-level analysis is not available in this response.";
+
+    container.appendChild(message);
+    return;
+  }
+
+  analysis.forEach(parameter => {
+    if (!parameter || typeof parameter !== "object") {
+      return;
+    }
+
+    const card = document.createElement("article");
+
+    card.className = "parameter-analysis-item";
+
+    const heading = document.createElement("div");
+
+    heading.className = "parameter-analysis-heading";
+
+    const name = document.createElement("strong");
+
+    name.textContent =
+      String(parameter.parameter || "Environmental parameter");
+
+    const status = document.createElement("span");
+
+    status.className = "parameter-analysis-status";
+
+    status.textContent =
+      String(parameter.status || "Informational");
+
+    heading.append(name, status);
+
+    const value = document.createElement("div");
+
+    value.className = "parameter-analysis-value";
+
+    const rawValue = parameter.value;
+
+    if (
+      rawValue !== undefined &&
+      rawValue !== null
+    ) {
+      const unit = parameter.unit
+        ? ` ${parameter.unit}`
+        : "";
+
+      value.textContent = `${rawValue}${unit}`;
+    } else {
+      value.textContent = "Value unavailable";
+    }
+
+    const explanation = document.createElement("p");
+
+    explanation.className = "parameter-analysis-description";
+
+    explanation.textContent =
+      String(
+        parameter.interpretation ||
+        "No additional interpretation is available."
+      );
+
+    card.append(heading, value, explanation);
+
+    container.appendChild(card);
   });
 }
 
@@ -520,8 +788,18 @@ function renderInputSummary(inputs) {
     field.element.textContent =
       `${formatNumber(field.value)} ${field.unit}`;
   });
+
+
+  if (predictorElements.resultRainfallDuration) {
+    predictorElements.resultRainfallDuration.textContent =
+      `${inputs.rainfallDuration} hour(s)`;
+  }
 }
 
+
+/* ============================================================
+   NUMBER FORMATTING
+   ============================================================ */
 
 function formatNumber(value) {
   return new Intl.NumberFormat("en-IN", {
@@ -545,7 +823,6 @@ function showResultPanel() {
 
   panel.classList.remove("d-none");
 
-  // Restart the animation when another prediction is rendered.
   panel.classList.remove("as-fade-in");
 
   void panel.offsetWidth;
@@ -569,26 +846,46 @@ function setLoadingState(isLoading) {
 
   if (isLoading) {
     button.disabled = true;
+
     button.setAttribute("aria-busy", "true");
 
-    button.innerHTML = `
-      <span
-        class="spinner-border spinner-border-sm me-2"
-        role="status"
-        aria-hidden="true">
-      </span>
-      <span>Analysing conditions...</span>
-    `;
+    button.replaceChildren();
+
+    const spinner = document.createElement("span");
+
+    spinner.className =
+      "spinner-border spinner-border-sm me-2";
+
+    spinner.setAttribute("role", "status");
+
+    spinner.setAttribute("aria-hidden", "true");
+
+    const text = document.createElement("span");
+
+    text.textContent = "Analysing conditions...";
+
+    button.append(spinner, text);
 
   } else {
     button.disabled = false;
+
     button.removeAttribute("aria-busy");
 
-    button.innerHTML = `
-      <i class="bi bi-stars"></i>
-      <span>Run Risk Assessment</span>
-      <i class="bi bi-arrow-right ms-auto"></i>
-    `;
+    button.replaceChildren();
+
+    const stars = document.createElement("i");
+
+    stars.className = "bi bi-stars";
+
+    const text = document.createElement("span");
+
+    text.textContent = "Run Risk Assessment";
+
+    const arrow = document.createElement("i");
+
+    arrow.className = "bi bi-arrow-right ms-auto";
+
+    button.append(stars, text, arrow);
   }
 }
 
@@ -621,15 +918,15 @@ function getErrorMessage(error) {
   if (typeof error.message === "string") {
     const message = error.message.trim();
 
-    if (
-      message &&
-      message.length < 300
-    ) {
+    if (message && message.length < 300) {
       return message;
     }
   }
 
-  return "Unable to complete the prediction. Please check your connection and try again.";
+  return (
+    "Unable to complete the prediction. " +
+    "Please check your connection and try again."
+  );
 }
 
 
@@ -643,15 +940,21 @@ function handleAskAI() {
   if (_lastPrediction) {
     const inputs = _lastPrediction.inputs;
 
+    const result = _lastPrediction.result;
+
     question =
       `My AapdaSetu AI educational risk assessment returned ` +
-      `${_lastPrediction.disasterType}. ` +
-      `The input conditions were rainfall ${inputs.rainfall} mm, ` +
+      `${getSafeAssessmentLabel(result)}. ` +
+
+      `The input conditions were rainfall ${inputs.rainfall} mm ` +
+      `measured over ${inputs.rainfallDuration} hours, ` +
+
       `temperature ${inputs.temperature} degrees Celsius, ` +
       `and humidity ${inputs.humidity} percent. ` +
+
       `Please explain general preparedness measures and ` +
-      `relevant safety precautions for this assessment. ` +
-      `Do not treat the model output as an official warning.`;
+      `relevant safety precautions. Do not treat the model ` +
+      `output as an official warning.`;
   } else {
     question =
       "How can I prepare for different disaster risks? " +
