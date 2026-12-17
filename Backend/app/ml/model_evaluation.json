@@ -1,70 +1,163 @@
 {
     "project": "AapdaSetu AI",
-    "model_type": "RandomForestClassifier",
-    "features": [
-        "Rainfall",
-        "Temperature",
-        "Humidity"
-    ],
-    "target": "Occurred",
-    "records": 80,
-    "years": [
-        2014,
-        2015,
-        2016,
-        2017,
-        2018,
-        2019,
-        2020,
-        2021,
-        2022,
-        2023
-    ],
-    "class_distribution": {
-        "1": 49,
-        "0": 31
+    "model_version": "2.0.0",
+    "generated_at_utc": "2026-12-17T12:31:40.846260+00:00",
+    "model": {
+        "algorithm": "RandomForestClassifier",
+        "preprocessing": [
+            "Median imputation"
+        ],
+        "features": [
+            "Rainfall",
+            "Temperature",
+            "Humidity"
+        ],
+        "target": "Occurred",
+        "random_state": 42,
+        "hyperparameters": {
+            "n_estimators": 300,
+            "max_depth": 4,
+            "min_samples_split": 4,
+            "min_samples_leaf": 2,
+            "class_weight": "balanced"
+        }
+    },
+    "dataset": {
+        "filename": "india_disaster_dataset.csv",
+        "records": 80,
+        "years": [
+            2014,
+            2015,
+            2016,
+            2017,
+            2018,
+            2019,
+            2020,
+            2021,
+            2022,
+            2023
+        ],
+        "quality": {
+            "original_records": 80,
+            "validated_records": 80,
+            "removed_invalid_target_or_year": 0,
+            "removed_all_features_missing": 0,
+            "exact_duplicate_rows": 0,
+            "missing_feature_values": {
+                "Rainfall": 0,
+                "Temperature": 0,
+                "Humidity": 0
+            },
+            "years": [
+                2014,
+                2015,
+                2016,
+                2017,
+                2018,
+                2019,
+                2020,
+                2021,
+                2022,
+                2023
+            ],
+            "class_distribution": {
+                "0": 31,
+                "1": 49
+            }
+        }
     },
     "evaluation": {
-        "accuracy": 0.9625,
-        "balanced_accuracy": 0.9575378538512178,
-        "precision": 0.96,
-        "recall": 0.9795918367346939,
-        "f1_score": 0.9696969696969697,
-        "confusion_matrix": [
-            [
-                29,
-                2
+        "validation_method": "Expanding-window chronological validation grouped by Year",
+        "training_rule": "Only earlier years are used for training.",
+        "number_of_folds": 5,
+        "skipped_folds": [],
+        "random_forest": {
+            "accuracy": 0.95,
+            "balanced_accuracy": 0.9642857142857143,
+            "precision": 1.0,
+            "recall": 0.9285714285714286,
+            "f1_score": 0.9629629629629629,
+            "confusion_matrix": [
+                [
+                    12,
+                    0
+                ],
+                [
+                    2,
+                    26
+                ]
             ],
-            [
-                1,
-                48
-            ]
-        ],
-        "classification_report": {
-            "No recorded occurrence": {
-                "precision": 0.9666666666666667,
-                "recall": 0.9354838709677419,
-                "f1-score": 0.9508196721311475,
-                "support": 31.0
+            "classification_report": {
+                "No recorded occurrence": {
+                    "precision": 0.8571428571428571,
+                    "recall": 1.0,
+                    "f1-score": 0.9230769230769231,
+                    "support": 12.0
+                },
+                "Recorded occurrence": {
+                    "precision": 1.0,
+                    "recall": 0.9285714285714286,
+                    "f1-score": 0.9629629629629629,
+                    "support": 28.0
+                },
+                "accuracy": 0.95,
+                "macro avg": {
+                    "precision": 0.9285714285714286,
+                    "recall": 0.9642857142857143,
+                    "f1-score": 0.9430199430199431,
+                    "support": 40.0
+                },
+                "weighted avg": {
+                    "precision": 0.9571428571428571,
+                    "recall": 0.95,
+                    "f1-score": 0.9509971509971511,
+                    "support": 40.0
+                }
             },
-            "Recorded occurrence": {
-                "precision": 0.96,
-                "recall": 0.9795918367346939,
-                "f1-score": 0.9696969696969697,
-                "support": 49.0
-            },
-            "accuracy": 0.9625,
-            "macro avg": {
-                "precision": 0.9633333333333334,
-                "recall": 0.9575378538512178,
-                "f1-score": 0.9602583209140586,
-                "support": 80.0
-            },
-            "weighted avg": {
-                "precision": 0.9625833333333332,
-                "recall": 0.9625,
-                "f1-score": 0.9623820168902135,
-                "support": 80.0
+            "roc_auc_hard_predictions": 0.9642857142857143
+        },
+        "majority_class_baseline": {
+            "accuracy": 0.55,
+            "balanced_accuracy": 0.4166666666666667,
+            "precision": 0.65625,
+            "recall": 0.75,
+            "f1_score": 0.7,
+            "confusion_matrix": [
+                [
+                    1,
+                    11
+                ],
+                [
+                    7,
+                    21
+                ]
+            ],
+            "classification_report": {
+                "No recorded occurrence": {
+                    "precision": 0.125,
+                    "recall": 0.08333333333333333,
+                    "f1-score": 0.1,
+                    "support": 12.0
+                },
+                "Recorded occurrence": {
+                    "precision": 0.65625,
+                    "recall": 0.75,
+                    "f1-score": 0.7,
+                    "support": 28.0
+                },
+                "accuracy": 0.55,
+                "macro avg": {
+                    "precision": 0.390625,
+                    "recall": 0.4166666666666667,
+                    "f1-score": 0.39999999999999997,
+                    "support": 40.0
+                },
+                "weighted avg": {
+                    "precision": 0.496875,
+                    "recall": 0.55,
+                    "f1-score": 0.5199999999999999,
+                    "support": 40.0
+                }
             }
         },
         "fold_results": [
@@ -75,16 +168,23 @@
                     2015,
                     2016,
                     2017,
-                    2019,
-                    2020,
-                    2021,
-                    2022
+                    2018
                 ],
                 "validation_years": [
-                    2018,
-                    2023
+                    2019
                 ],
-                "accuracy": 1.0
+                "training_records": 40,
+                "validation_records": 8,
+                "training_class_distribution": {
+                    "0": 19,
+                    "1": 21
+                },
+                "validation_class_distribution": {
+                    "0": 4,
+                    "1": 4
+                },
+                "model_accuracy": 1.0,
+                "baseline_accuracy": 0.5
             },
             {
                 "fold": 2,
@@ -92,82 +192,141 @@
                     2014,
                     2015,
                     2016,
+                    2017,
                     2018,
-                    2019,
-                    2020,
-                    2021,
-                    2023
+                    2019
                 ],
                 "validation_years": [
-                    2017,
-                    2022
+                    2020
                 ],
-                "accuracy": 1.0
+                "training_records": 48,
+                "validation_records": 8,
+                "training_class_distribution": {
+                    "0": 23,
+                    "1": 25
+                },
+                "validation_class_distribution": {
+                    "0": 5,
+                    "1": 3
+                },
+                "model_accuracy": 1.0,
+                "baseline_accuracy": 0.375
             },
             {
                 "fold": 3,
                 "training_years": [
                     2014,
                     2015,
+                    2016,
                     2017,
                     2018,
                     2019,
-                    2020,
-                    2022,
-                    2023
+                    2020
                 ],
                 "validation_years": [
-                    2016,
                     2021
                 ],
-                "accuracy": 0.9375
+                "training_records": 56,
+                "validation_records": 8,
+                "training_class_distribution": {
+                    "0": 28,
+                    "1": 28
+                },
+                "validation_class_distribution": {
+                    "0": 1,
+                    "1": 7
+                },
+                "model_accuracy": 0.75,
+                "baseline_accuracy": 0.125
             },
             {
                 "fold": 4,
                 "training_years": [
                     2014,
+                    2015,
                     2016,
                     2017,
                     2018,
                     2019,
-                    2021,
-                    2022,
-                    2023
+                    2020,
+                    2021
                 ],
                 "validation_years": [
-                    2015,
-                    2020
+                    2022
                 ],
-                "accuracy": 0.875
+                "training_records": 64,
+                "validation_records": 8,
+                "training_class_distribution": {
+                    "0": 29,
+                    "1": 35
+                },
+                "validation_class_distribution": {
+                    "0": 1,
+                    "1": 7
+                },
+                "model_accuracy": 1.0,
+                "baseline_accuracy": 0.875
             },
             {
                 "fold": 5,
                 "training_years": [
+                    2014,
                     2015,
                     2016,
                     2017,
                     2018,
+                    2019,
                     2020,
                     2021,
-                    2022,
-                    2023
+                    2022
                 ],
                 "validation_years": [
-                    2014,
-                    2019
+                    2023
                 ],
-                "accuracy": 1.0
+                "training_records": 72,
+                "validation_records": 8,
+                "training_class_distribution": {
+                    "0": 30,
+                    "1": 42
+                },
+                "validation_class_distribution": {
+                    "0": 1,
+                    "1": 7
+                },
+                "model_accuracy": 1.0,
+                "baseline_accuracy": 0.875
             }
         ],
-        "validation_method": "GroupKFold grouped by Year"
+        "validation_records": 40,
+        "warning": "Results are exploratory. The dataset is small and its provenance and labels have not been independently verified."
+    },
+    "model_sanity_check": {
+        "completed": true,
+        "sample_prediction": 0,
+        "note": "This confirms technical inference only. It does not demonstrate prediction accuracy."
+    },
+    "environment": {
+        "python_version": "3.12.0",
+        "scikit_learn_version": "1.8.0",
+        "numpy_version": "2.4.1",
+        "pandas_version": "2.3.3",
+        "joblib_version": "1.5.3"
     },
     "limitations": [
-        "Small dataset with only 80 records.",
-        "Dataset provenance and event-label verification have not been independently established.",
+        "The supplied dataset is small.",
+        "Dataset provenance has not been independently verified.",
+        "Disaster event labels have not been independently verified.",
         "Rainfall accumulation duration is not documented.",
-        "Only three environmental input features are used.",
-        "Binary occurrence classification does not identify the type of disaster.",
-        "Cross-validation results are exploratory and do not establish real-world forecasting performance.",
-        "The final model is trained on all available records and is not independently tested."
-    ]
+        "Only rainfall, temperature and humidity are used.",
+        "The binary target does not identify disaster type.",
+        "Chronological validation does not establish geographic generalization.",
+        "No independent external test dataset is available.",
+        "The final model is trained on all validated records.",
+        "This model must not be used as an official disaster warning or emergency decision system."
+    ],
+    "intended_use": "Academic and prototype environmental classification demonstration.",
+    "production_readiness": {
+        "status": "Not established",
+        "reason": "Independent data verification, external validation, calibration and operational testing are still required."
+    }
 }
