@@ -667,28 +667,29 @@ class HazardScreening(BaseModel):
     )
 
 
+
 class PredictResponse(BaseModel):
     """
-    Structured response returned by AapdaSetu AI.
+    Multi-hazard prediction response.
 
-    Legacy fields are retained for compatibility.
+    prediction_label is retained for legacy compatibility:
+        0 = No recorded event
+        1 = Model selected a recorded disaster class
 
-    New field:
-        hazard_screening
-
-    This contains separate assessments for individual hazards.
+    model_prediction contains the actual multi-class
+    machine-learning output.
     """
-
-    # --------------------------------------------------------
-    # LEGACY BINARY MODEL RESPONSE
-    # --------------------------------------------------------
 
     prediction_label: Literal[0, 1] = Field(
         ...,
+        description="Legacy numeric compatibility field.",
+    )
+
+    model_prediction: Optional[str] = Field(
+        default=None,
         description=(
-            "Legacy binary environmental model output. "
-            "0 means no elevated-risk pattern identified. "
-            "1 means elevated-risk pattern identified."
+            "Actual model class: Cyclone, Flood, "
+            "or No recorded event."
         ),
     )
 
@@ -696,21 +697,42 @@ class PredictResponse(BaseModel):
         ...,
         min_length=1,
         max_length=100,
-        description=(
-            "Legacy environmental classification label. "
-            "Not a specific disaster prediction."
-        ),
     )
 
     model_confidence: Optional[float] = Field(
         default=None,
         ge=0,
         le=1,
-        description=(
-            "Optional calibrated model confidence. "
-            "Null when reliable calibration is unavailable."
-        ),
     )
+
+    risk_interpretation: str = Field(
+        ...,
+        min_length=1,
+    )
+
+    recommended_steps: List[str] = Field(
+        default_factory=list,
+    )
+
+    parameter_analysis: List[Dict[str, Any]] = Field(
+        default_factory=list,
+    )
+
+    rainfall_reference: List[Dict[str, Any]] = Field(
+        default_factory=list,
+    )
+
+    hazard_screening: Optional[HazardScreening] = Field(
+        default=None,
+    )
+
+    disclaimer: str = (
+        "Educational multi-hazard assessment only. This "
+        "application is not an official disaster warning "
+        "or emergency forecasting system. Follow government "
+        "and local-authority advisories."
+    )
+
 
     # --------------------------------------------------------
     # GENERAL ASSESSMENT
