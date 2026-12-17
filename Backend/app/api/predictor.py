@@ -148,6 +148,9 @@ def load_model():
         logger.exception(
             "Failed to load AapdaSetu model."
         )
+        
+        # Load the model automatically when this module is imported.
+        load_model()
 
 
 # ============================================================
