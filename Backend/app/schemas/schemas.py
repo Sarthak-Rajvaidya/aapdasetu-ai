@@ -207,24 +207,30 @@ class SimulationResultOut(BaseModel):
 
 class PredictRequest(BaseModel):
     """
-    Environmental input values for the trained
-    binary environmental risk classification model.
+    Environmental input values for the current
+    binary environmental classification model.
 
     Model features:
-        1. Rainfall
-        2. Temperature
-        3. Humidity
+        1. Rainfall (mm)
+        2. Temperature (degrees Celsius)
+        3. Humidity (percentage)
 
     Important:
-        These inputs do not identify a specific disaster.
-        The model produces a binary classification only.
+        These three inputs do not independently identify
+        a specific disaster.
+
+        Application input limits are not disaster thresholds.
     """
 
     rainfall: float = Field(
         ...,
         ge=0,
         le=1000,
-        description="Rainfall in millimetres (0–1000 mm).",
+        description=(
+            "Rainfall amount in millimetres. "
+            "The accumulation period must be considered "
+            "when interpreting this measurement."
+        ),
         examples=[120.0],
     )
 
@@ -232,7 +238,9 @@ class PredictRequest(BaseModel):
         ...,
         ge=-50,
         le=65,
-        description="Ambient temperature in degrees Celsius.",
+        description=(
+            "Ambient air temperature in degrees Celsius."
+        ),
         examples=[32.0],
     )
 
@@ -240,7 +248,9 @@ class PredictRequest(BaseModel):
         ...,
         ge=0,
         le=100,
-        description="Relative humidity percentage (0–100%).",
+        description=(
+            "Relative atmospheric humidity percentage."
+        ),
         examples=[75.0],
     )
 
@@ -264,35 +274,38 @@ class PredictRequest(BaseModel):
 
 class PredictResponse(BaseModel):
     """
-    Response returned by AapdaSetu AI.
-
-    The model prediction and environmental reference
-    analysis are deliberately kept separate.
+    Structured response returned by AapdaSetu AI.
 
     prediction_label:
         0 = No elevated-risk pattern identified.
         1 = Elevated-risk pattern identified.
 
+    disaster_type:
+        Compatibility field retained for the existing frontend.
+        It does not represent a specific disaster classification.
+
     model_confidence:
-        Nullable because uncalibrated model probabilities
-        must not be presented as real-world confidence.
+        Nullable. Uncalibrated model probabilities must not
+        be presented as real-world disaster probabilities.
     """
 
     prediction_label: Literal[0, 1] = Field(
         ...,
         description=(
-            "Binary model output: 0 means no elevated-risk "
-            "pattern identified; 1 means elevated-risk "
-            "pattern identified."
+            "Binary environmental model output. "
+            "0 means no elevated-risk pattern identified. "
+            "1 means elevated-risk pattern identified."
         ),
     )
 
     disaster_type: str = Field(
         ...,
+        min_length=1,
+        max_length=100,
         description=(
-            "Descriptive classification label. "
-            "The current model does not identify "
-            "specific disaster types."
+            "Descriptive environmental classification label. "
+            "The current model does not identify specific "
+            "disaster types."
         ),
     )
 
@@ -301,12 +314,15 @@ class PredictResponse(BaseModel):
         ge=0,
         le=1,
         description=(
-            "Optional model confidence value between 0 and 1. "
-            "Null when a calibrated confidence value is unavailable."
+            "Optional calibrated model confidence. "
+            "Null when reliable calibration is unavailable."
         ),
     )
 
-    risk_interpretation: str
+    risk_interpretation: str = Field(
+        ...,
+        min_length=1,
+    )
 
     recommended_steps: List[str] = Field(
         default_factory=list
@@ -383,10 +399,6 @@ class ReadinessBreakdown(BaseModel):
 
 
 class PerformanceTrendPoint(BaseModel):
-    """
-    Single point used by the dashboard performance trend chart.
-    """
-
     date: str
     score: int
 
@@ -397,10 +409,6 @@ class PerformanceTrendPoint(BaseModel):
 
 
 class SimulationCapabilities(BaseModel):
-    """
-    Average simulation capability scores.
-    """
-
     decision_accuracy: int
     response_time_score: int
     safety_awareness: int
@@ -408,10 +416,6 @@ class SimulationCapabilities(BaseModel):
 
 
 class CapabilityScores(BaseModel):
-    """
-    Overall capability scores displayed on the dashboard.
-    """
-
     knowledge: int
     decision_making: int
     emergency_response: int
@@ -419,19 +423,11 @@ class CapabilityScores(BaseModel):
 
 
 class ActivityHistoryPoint(BaseModel):
-    """
-    Daily learning activity used by the dashboard activity heatmap.
-    """
-
     date: str
     count: int
 
 
 class RecentActivityItem(BaseModel):
-    """
-    Recent quiz or simulation activity.
-    """
-
     type: Literal[
         "quiz",
         "simulation",
@@ -443,18 +439,14 @@ class RecentActivityItem(BaseModel):
 
 
 class DashboardOut(BaseModel):
-    # User
     name: str
 
-    # Readiness
     readiness: ReadinessBreakdown
 
-    # Course progress
     course_progress: List[CourseProgressOut] = Field(
         default_factory=list
     )
 
-    # Recent attempts
     recent_simulations: list = Field(
         default_factory=list
     )
@@ -463,7 +455,6 @@ class DashboardOut(BaseModel):
         default_factory=list
     )
 
-    # Analytics
     performance_trend: List[PerformanceTrendPoint] = Field(
         default_factory=list
     )
@@ -472,7 +463,6 @@ class DashboardOut(BaseModel):
 
     capability_scores: CapabilityScores
 
-    # Learning activity
     activity_history: List[ActivityHistoryPoint] = Field(
         default_factory=list
     )
@@ -481,13 +471,10 @@ class DashboardOut(BaseModel):
         default_factory=list
     )
 
-    # Achievements
     achievements_unlocked: int
     achievements_total: int
 
-    # Learning streak
     learning_streak_days: int
 
-    # Recommendation
     recommended_training: Optional[str] = None
     recommendation_reason: Optional[str] = None
