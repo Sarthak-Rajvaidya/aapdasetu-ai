@@ -1,20 +1,30 @@
 
 """
+============================================================
 AAPDASETU AI
-Model training, chronological validation and evaluation pipeline.
+Model training, chronological validation and evaluation.
+============================================================
 
 Run from Backend:
     python -m app.ml.train_model
 
-Important:
-- Uses chronological year-based validation.
-- Training folds contain earlier years than validation folds.
-- Compares Random Forest against a majority-class baseline.
-- Saves a final model trained on all validated records.
-- Reports are exploratory and do not establish real-world
-  disaster forecasting accuracy.
-- Train and inference environments must use compatible
-  versions of scikit-learn, NumPy and other dependencies.
+Features:
+    1. Dataset validation and quality analysis.
+    2. Chronological year-based validation.
+    3. Comparison of multiple classification algorithms.
+    4. Majority-class baseline comparison.
+    5. Probability-based evaluation where supported.
+    6. Selection using chronological balanced accuracy.
+    7. Final model training on all validated records.
+    8. Atomic model saving.
+    9. Detailed JSON evaluation report.
+
+IMPORTANT:
+    Evaluation results are exploratory. They do not establish
+    real-world disaster forecasting accuracy.
+
+    Training and inference environments must use compatible
+    versions of scikit-learn, NumPy and other dependencies.
 """
 
 from pathlib import Path
@@ -32,8 +42,12 @@ import pandas as pd
 import sklearn
 
 from sklearn.dummy import DummyClassifier
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import (
+    RandomForestClassifier,
+    ExtraTreesClassifier,
+)
 from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
@@ -43,14 +57,17 @@ from sklearn.metrics import (
     precision_score,
     recall_score,
     roc_auc_score,
+    average_precision_score,
+    brier_score_loss,
 )
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 
 
-# ---------------------------------------------------------
+# =========================================================
 # CONFIGURATION
-# ---------------------------------------------------------
+# =========================================================
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -70,7 +87,7 @@ GROUP_COLUMN = "Year"
 RANDOM_STATE = 42
 MAX_VALIDATION_SPLITS = 5
 
-MODEL_VERSION = "2.0.0"
+MODEL_VERSION = "3.0.0"
 
 CLASS_NAMES = [
     "No recorded occurrence",
@@ -85,15 +102,12 @@ logging.basicConfig(
 logger = logging.getLogger("AapdaSetu-Training")
 
 
-# ---------------------------------------------------------
+# =========================================================
 # JSON SERIALIZATION
-# ---------------------------------------------------------
+# =========================================================
 
 def json_safe(value):
-    """
-    Convert NumPy and pandas values into JSON-compatible
-    Python values.
-    """
+    """Convert NumPy and pandas values into JSON-safe values."""
 
     if isinstance(value, dict):
         return {
@@ -108,18 +122,26 @@ def json_safe(value):
         ]
 
     if isinstance(value, np.ndarray):
-        return value.tolist()
+        return json_safe(value.tolist())
 
     if isinstance(value, (np.integer,)):
         return int(value)
 
     if isinstance(value, (np.floating,)):
-        return float(value)
+        value = float(value)
+
+        if not np.isfinite(value):
+            return None
+
+        return value
 
     if isinstance(value, (np.bool_,)):
         return bool(value)
 
     if isinstance(value, float) and not np.isfinite(value):
+        return None
+
+    if value is None:
         return None
 
     if pd.isna(value):
@@ -128,19 +150,11 @@ def json_safe(value):
     return value
 
 
-# ---------------------------------------------------------
+# =========================================================
 # DATASET VALIDATION
-# ---------------------------------------------------------
+# =========================================================
 
 def load_dataset():
-    """
-    Load and validate the training dataset.
-
-    Missing environmental feature values are retained
-    because the pipeline uses median imputation.
-
-    Rows without a valid target or year are rejected.
-    """
 
     if not DATA_PATH.exists():
         raise FileNotFoundError(
@@ -152,7 +166,7 @@ def load_dataset():
     data = pd.read_csv(DATA_PATH)
 
     if data.empty:
-        raise ValueError("The training dataset is empty.")
+        raise ValueError("The dataset is empty.")
 
     required_columns = FEATURES + [
         TARGET,
@@ -174,14 +188,14 @@ def load_dataset():
 
     data = data[required_columns].copy()
 
-    # Convert all required columns to numeric.
     for column in required_columns:
         data[column] = pd.to_numeric(
             data[column],
             errors="coerce",
         )
 
-    # Target and year are mandatory.
+    # Validate target and year.
+
     invalid_target_rows = int(
         data[TARGET].isna().sum()
     )
@@ -189,14 +203,6 @@ def load_dataset():
     invalid_year_rows = int(
         data[GROUP_COLUMN].isna().sum()
     )
-
-    if invalid_target_rows or invalid_year_rows:
-        logger.warning(
-            "Removing rows with invalid target/year: "
-            "target=%s, year=%s",
-            invalid_target_rows,
-            invalid_year_rows,
-        )
 
     data = data.dropna(
         subset=[TARGET, GROUP_COLUMN]
@@ -207,19 +213,13 @@ def load_dataset():
             "No records remain after target/year validation."
         )
 
-    # Target must contain exact binary values.
     invalid_labels = ~data[TARGET].isin([0, 1])
 
     if invalid_labels.any():
-        bad_values = (
-            data.loc[invalid_labels, TARGET]
-            .unique()
-            .tolist()
-        )
-
         raise ValueError(
-            "Occurred must contain only 0 and 1. "
-            f"Invalid values: {bad_values}"
+            "Occurred must contain only binary values 0 and 1. "
+            f"Invalid values: "
+            f"{data.loc[invalid_labels, TARGET].unique().tolist()}"
         )
 
     data[TARGET] = data[TARGET].astype(int)
@@ -229,14 +229,9 @@ def load_dataset():
             "Both target classes (0 and 1) are required."
         )
 
-    # Year must be an integer.
-    invalid_years = (
-        data[GROUP_COLUMN] % 1 != 0
-    )
-
-    if invalid_years.any():
+    if (data[GROUP_COLUMN] % 1 != 0).any():
         raise ValueError(
-            "Year contains non-integer values."
+            "Year must contain integer values."
         )
 
     data[GROUP_COLUMN] = (
@@ -244,25 +239,21 @@ def load_dataset():
     )
 
     # Feature validation.
+
     for feature in FEATURES:
         data[feature] = data[feature].replace(
             [np.inf, -np.inf],
             np.nan,
         )
 
-    # Rainfall cannot be negative.
-    invalid_rainfall = (
+    if (
         data["Rainfall"].notna()
         & (data["Rainfall"] < 0)
-    )
-
-    if invalid_rainfall.any():
+    ).any():
         raise ValueError(
-            "Rainfall contains negative values. "
-            "Please inspect the source dataset."
+            "Rainfall cannot contain negative values."
         )
 
-    # Relative humidity must be between 0 and 100.
     invalid_humidity = (
         data["Humidity"].notna()
         & (
@@ -276,7 +267,21 @@ def load_dataset():
             "Humidity must be between 0 and 100."
         )
 
-    # All features missing in a record is not useful.
+    invalid_temperature = (
+        data["Temperature"].notna()
+        & (
+            (data["Temperature"] < -50)
+            | (data["Temperature"] > 65)
+        )
+    )
+
+    if invalid_temperature.any():
+        raise ValueError(
+            "Temperature must be between -50 and 65 degrees C."
+        )
+
+    # Remove records with no usable features.
+
     all_features_missing = (
         data[FEATURES].isna().all(axis=1)
     )
@@ -285,20 +290,13 @@ def load_dataset():
         all_features_missing.sum()
     )
 
-    if removed_feature_rows:
-        logger.warning(
-            "Removing %s rows where all input features "
-            "are missing.",
-            removed_feature_rows,
-        )
-
-        data = data.loc[
-            ~all_features_missing
-        ].copy()
+    data = data.loc[
+        ~all_features_missing
+    ].copy()
 
     if data.empty:
         raise ValueError(
-            "No usable records remain after feature validation."
+            "No usable records remain."
         )
 
     if data[TARGET].nunique() != 2:
@@ -308,38 +306,71 @@ def load_dataset():
 
     if data[GROUP_COLUMN].nunique() < 3:
         raise ValueError(
-            "At least three distinct years are needed for "
-            "chronological validation."
+            "At least three distinct years are required."
         )
 
-    # Detect exact duplicate rows without silently removing them.
-    duplicate_count = int(
+    # Sort chronologically for clarity and reproducibility.
+
+    data = data.sort_values(
+        by=GROUP_COLUMN,
+        kind="stable",
+    ).reset_index(drop=True)
+
+    # Duplicate diagnostics.
+
+    exact_duplicates = int(
         data.duplicated().sum()
     )
 
-    if duplicate_count:
-        warnings.warn(
-            f"{duplicate_count} exact duplicate rows found. "
-            "They have been retained. Investigate whether "
-            "they represent genuine independent observations."
+    feature_target_duplicates = int(
+        data.duplicated(
+            subset=FEATURES + [TARGET]
+        ).sum()
+    )
+
+    if exact_duplicates:
+        logger.warning(
+            "%s exact duplicate rows detected. "
+            "They have been retained for investigation.",
+            exact_duplicates,
         )
 
-    feature_missing_counts = {
+    if feature_target_duplicates:
+        logger.warning(
+            "%s repeated feature/target combinations detected. "
+            "Investigate whether these are independent observations.",
+            feature_target_duplicates,
+        )
+
+    missing_values = {
         feature: int(data[feature].isna().sum())
         for feature in FEATURES
     }
 
+    feature_statistics = {}
+
+    for feature in FEATURES:
+        feature_statistics[feature] = {
+            "mean": json_safe(data[feature].mean()),
+            "median": json_safe(data[feature].median()),
+            "minimum": json_safe(data[feature].min()),
+            "maximum": json_safe(data[feature].max()),
+            "missing": int(data[feature].isna().sum()),
+        }
+
     quality_report = {
         "original_records": original_rows,
-        "validated_records": len(data),
+        "validated_records": int(len(data)),
         "removed_invalid_target_or_year": (
             invalid_target_rows + invalid_year_rows
         ),
-        "removed_all_features_missing": (
-            removed_feature_rows
+        "removed_all_features_missing": removed_feature_rows,
+        "exact_duplicate_rows": exact_duplicates,
+        "repeated_feature_target_combinations": (
+            feature_target_duplicates
         ),
-        "exact_duplicate_rows": duplicate_count,
-        "missing_feature_values": feature_missing_counts,
+        "missing_feature_values": missing_values,
+        "feature_statistics": feature_statistics,
         "years": sorted(
             data[GROUP_COLUMN].unique().tolist()
         ),
@@ -359,60 +390,91 @@ def load_dataset():
     return data, quality_report
 
 
-# ---------------------------------------------------------
-# MODEL PIPELINE
-# ---------------------------------------------------------
+# =========================================================
+# MODEL CANDIDATES
+# =========================================================
 
-def create_pipeline():
+def create_model_candidates():
     """
-    Create the preprocessing and Random Forest pipeline.
+    Return candidate pipelines.
 
-    Imputation is fitted inside each training fold,
-    preventing validation data from influencing
-    preprocessing statistics.
+    All preprocessing is fitted independently inside
+    each chronological training fold.
     """
 
-    return Pipeline([
-        (
-            "imputer",
-            SimpleImputer(
-                strategy="median",
+    candidates = {
+
+        "Random Forest": Pipeline([
+            (
+                "imputer",
+                SimpleImputer(strategy="median"),
             ),
-        ),
-        (
-            "classifier",
-            RandomForestClassifier(
-                n_estimators=300,
-                max_depth=4,
-                min_samples_split=4,
-                min_samples_leaf=2,
-                class_weight="balanced",
-                random_state=RANDOM_STATE,
-                n_jobs=-1,
+            (
+                "classifier",
+                RandomForestClassifier(
+                    n_estimators=300,
+                    max_depth=4,
+                    min_samples_split=4,
+                    min_samples_leaf=2,
+                    class_weight="balanced",
+                    random_state=RANDOM_STATE,
+                    n_jobs=-1,
+                ),
             ),
-        ),
-    ])
+        ]),
+
+        "Extra Trees": Pipeline([
+            (
+                "imputer",
+                SimpleImputer(strategy="median"),
+            ),
+            (
+                "classifier",
+                ExtraTreesClassifier(
+                    n_estimators=300,
+                    max_depth=4,
+                    min_samples_split=4,
+                    min_samples_leaf=2,
+                    class_weight="balanced",
+                    random_state=RANDOM_STATE,
+                    n_jobs=-1,
+                ),
+            ),
+        ]),
+
+        "Logistic Regression": Pipeline([
+            (
+                "imputer",
+                SimpleImputer(strategy="median"),
+            ),
+            (
+                "scaler",
+                StandardScaler(),
+            ),
+            (
+                "classifier",
+                LogisticRegression(
+                    class_weight="balanced",
+                    max_iter=2000,
+                    random_state=RANDOM_STATE,
+                ),
+            ),
+        ]),
+    }
+
+    return candidates
 
 
-# ---------------------------------------------------------
-# BASELINE MODEL
-# ---------------------------------------------------------
+# =========================================================
+# BASELINE
+# =========================================================
 
 def create_baseline():
-    """
-    Majority-class baseline.
-
-    This provides a simple reference point. A complex
-    model should not be considered useful merely because
-    it achieves a high accuracy score.
-    """
 
     return Pipeline([
         (
             "imputer",
-            SimpleImputer(
-                strategy="median",
-            ),
+            SimpleImputer(strategy="median"),
         ),
         (
             "classifier",
@@ -423,28 +485,34 @@ def create_baseline():
     ])
 
 
-# ---------------------------------------------------------
+# =========================================================
 # METRICS
-# ---------------------------------------------------------
+# =========================================================
 
-def calculate_metrics(actual, predicted):
+def calculate_metrics(
+    actual,
+    predicted,
+    probabilities=None,
+):
     """
     Calculate classification metrics.
 
-    ROC-AUC is calculated only when both classes
-    exist in the combined validation labels.
+    ROC-AUC and Brier score use predicted probabilities
+    only when valid probability estimates are available.
     """
 
     actual = np.asarray(actual, dtype=int)
     predicted = np.asarray(predicted, dtype=int)
 
-    return {
+    metrics = {
         "accuracy": float(
             accuracy_score(actual, predicted)
         ),
+
         "balanced_accuracy": float(
             balanced_accuracy_score(actual, predicted)
         ),
+
         "precision": float(
             precision_score(
                 actual,
@@ -452,6 +520,7 @@ def calculate_metrics(actual, predicted):
                 zero_division=0,
             )
         ),
+
         "recall": float(
             recall_score(
                 actual,
@@ -459,6 +528,7 @@ def calculate_metrics(actual, predicted):
                 zero_division=0,
             )
         ),
+
         "f1_score": float(
             f1_score(
                 actual,
@@ -466,11 +536,13 @@ def calculate_metrics(actual, predicted):
                 zero_division=0,
             )
         ),
+
         "confusion_matrix": confusion_matrix(
             actual,
             predicted,
             labels=[0, 1],
         ).tolist(),
+
         "classification_report": classification_report(
             actual,
             predicted,
@@ -481,33 +553,62 @@ def calculate_metrics(actual, predicted):
         ),
     }
 
+    metrics["roc_auc_probability"] = None
+    metrics["average_precision"] = None
+    metrics["brier_score"] = None
 
-# ---------------------------------------------------------
+    if probabilities is not None and len(set(actual)) == 2:
+
+        probabilities = np.asarray(
+            probabilities,
+            dtype=float,
+        )
+
+        if (
+            len(probabilities) == len(actual)
+            and np.isfinite(probabilities).all()
+        ):
+
+            try:
+                metrics["roc_auc_probability"] = float(
+                    roc_auc_score(
+                        actual,
+                        probabilities,
+                    )
+                )
+
+                metrics["average_precision"] = float(
+                    average_precision_score(
+                        actual,
+                        probabilities,
+                    )
+                )
+
+                metrics["brier_score"] = float(
+                    brier_score_loss(
+                        actual,
+                        probabilities,
+                    )
+                )
+
+            except ValueError:
+                pass
+
+    return metrics
+
+
+# =========================================================
 # CHRONOLOGICAL VALIDATION
-# ---------------------------------------------------------
+# =========================================================
 
 def evaluate_chronologically(data):
     """
-    Perform expanding-window chronological validation.
+    Compare multiple models using expanding-window validation.
 
-    Example:
+    The split operates on unique years, not individual rows.
+    Therefore, records from the same year stay together.
 
-        Fold 1:
-        Train: 2014-2018
-        Test:  2019
-
-        Fold 2:
-        Train: 2014-2019
-        Test:  2020
-
-    Actual years depend on the supplied dataset.
-
-    No future year is used to train a model that predicts
-    an earlier validation year.
-
-    Note:
-    This validates temporal generalization within the
-    supplied dataset, not geographic generalization.
+    Model selection uses mean fold balanced accuracy.
     """
 
     years = np.sort(
@@ -528,28 +629,180 @@ def evaluate_chronologically(data):
         n_splits=number_of_splits,
     )
 
-    actual_values = []
-    model_predictions = []
-    baseline_predictions = []
+    candidates = create_model_candidates()
 
-    fold_results = []
-    skipped_folds = []
+    results = {}
+
+    # Separate chronological validation results per candidate.
+
+    for model_name in candidates:
+
+        logger.info(
+            "Evaluating candidate: %s",
+            model_name,
+        )
+
+        actual_values = []
+        predictions_all = []
+        probabilities_all = []
+
+        fold_results = []
+        skipped_folds = []
+
+        for fold_number, (
+            train_indices,
+            test_indices,
+        ) in enumerate(
+            splitter.split(years),
+            start=1,
+        ):
+
+            train_years = years[train_indices]
+            test_years = years[test_indices]
+
+            train_data = data[
+                data[GROUP_COLUMN].isin(train_years)
+            ]
+
+            test_data = data[
+                data[GROUP_COLUMN].isin(test_years)
+            ]
+
+            X_train = train_data[FEATURES]
+            X_test = test_data[FEATURES]
+
+            y_train = train_data[TARGET]
+            y_test = test_data[TARGET]
+
+            if y_train.nunique() < 2:
+                skipped_folds.append({
+                    "fold": fold_number,
+                    "reason": (
+                        "Training period contains only one class."
+                    ),
+                    "training_years": train_years.tolist(),
+                    "validation_years": test_years.tolist(),
+                })
+
+                continue
+
+            model = create_model_candidates()[model_name]
+
+            model.fit(
+                X_train,
+                y_train,
+            )
+
+            predictions = model.predict(X_test)
+
+            probabilities = None
+
+            if hasattr(model, "predict_proba"):
+
+                probability_matrix = model.predict_proba(
+                    X_test
+                )
+
+                classifier = model.named_steps["classifier"]
+
+                class_positions = np.where(
+                    classifier.classes_ == 1
+                )[0]
+
+                if len(class_positions) == 1:
+                    probabilities = probability_matrix[
+                        :, class_positions[0]
+                    ]
+
+            actual_values.extend(
+                y_test.tolist()
+            )
+
+            predictions_all.extend(
+                predictions.tolist()
+            )
+
+            if probabilities is not None:
+                probabilities_all.extend(
+                    probabilities.tolist()
+                )
+            else:
+                probabilities_all = None
+
+            fold_metrics = calculate_metrics(
+                y_test,
+                predictions,
+                probabilities,
+            )
+
+            fold_results.append({
+                "fold": fold_number,
+                "training_years": train_years.tolist(),
+                "validation_years": test_years.tolist(),
+                "training_records": int(len(train_data)),
+                "validation_records": int(len(test_data)),
+                "training_class_distribution": {
+                    str(key): int(value)
+                    for key, value in (
+                        y_train.value_counts().sort_index().items()
+                    )
+                },
+                "validation_class_distribution": {
+                    str(key): int(value)
+                    for key, value in (
+                        y_test.value_counts().sort_index().items()
+                    )
+                },
+                "metrics": fold_metrics,
+            })
+
+        if not actual_values:
+            raise ValueError(
+                f"No valid validation folds completed for {model_name}."
+            )
+
+        model_metrics = calculate_metrics(
+            actual_values,
+            predictions_all,
+            probabilities_all,
+        )
+
+        fold_balanced_accuracies = [
+            fold["metrics"]["balanced_accuracy"]
+            for fold in fold_results
+        ]
+
+        results[model_name] = {
+            "metrics": model_metrics,
+            "fold_results": fold_results,
+            "skipped_folds": skipped_folds,
+            "mean_fold_balanced_accuracy": float(
+                np.mean(fold_balanced_accuracies)
+            ),
+            "std_fold_balanced_accuracy": float(
+                np.std(fold_balanced_accuracies)
+            ),
+            "validation_records": len(actual_values),
+        }
+
+    # -----------------------------------------------------
+    # Majority-class baseline
+    # -----------------------------------------------------
+
+    baseline_actual = []
+    baseline_predictions = []
+    baseline_fold_results = []
 
     for fold_number, (
-        train_year_indices,
-        test_year_indices,
+        train_indices,
+        test_indices,
     ) in enumerate(
         splitter.split(years),
         start=1,
     ):
 
-        train_years = years[
-            train_year_indices
-        ]
-
-        test_years = years[
-            test_year_indices
-        ]
+        train_years = years[train_indices]
+        test_years = years[test_indices]
 
         train_data = data[
             data[GROUP_COLUMN].isin(train_years)
@@ -559,176 +812,137 @@ def evaluate_chronologically(data):
             data[GROUP_COLUMN].isin(test_years)
         ]
 
-        X_train = train_data[FEATURES]
-        X_test = test_data[FEATURES]
-
-        y_train = train_data[TARGET]
-        y_test = test_data[TARGET]
-
-        # A binary classifier cannot learn both classes
-        # when only one class is present in training.
-        if y_train.nunique() < 2:
-            skipped_folds.append({
-                "fold": fold_number,
-                "reason": (
-                    "Training period contains only one class."
-                ),
-                "training_years": train_years.tolist(),
-                "validation_years": test_years.tolist(),
-            })
-
+        if train_data[TARGET].nunique() < 1:
             continue
 
-        model = create_pipeline()
         baseline = create_baseline()
 
-        model.fit(
-            X_train,
-            y_train,
-        )
-
         baseline.fit(
-            X_train,
-            y_train,
+            train_data[FEATURES],
+            train_data[TARGET],
         )
 
-        predictions = model.predict(
-            X_test
+        predictions = baseline.predict(
+            test_data[FEATURES]
         )
 
-        baseline_predictions_for_fold = (
-            baseline.predict(X_test)
-        )
-
-        actual_values.extend(
-            y_test.tolist()
-        )
-
-        model_predictions.extend(
-            predictions.tolist()
+        baseline_actual.extend(
+            test_data[TARGET].tolist()
         )
 
         baseline_predictions.extend(
-            baseline_predictions_for_fold.tolist()
+            predictions.tolist()
         )
 
-        fold_results.append({
+        baseline_fold_results.append({
             "fold": fold_number,
             "training_years": train_years.tolist(),
             "validation_years": test_years.tolist(),
-            "training_records": int(len(train_data)),
-            "validation_records": int(len(test_data)),
-            "training_class_distribution": {
-                str(key): int(value)
-                for key, value in (
-                    y_train.value_counts().sort_index().items()
-                )
-            },
-            "validation_class_distribution": {
-                str(key): int(value)
-                for key, value in (
-                    y_test.value_counts().sort_index().items()
-                )
-            },
-            "model_accuracy": float(
-                accuracy_score(y_test, predictions)
-            ),
-            "baseline_accuracy": float(
+            "accuracy": float(
                 accuracy_score(
-                    y_test,
-                    baseline_predictions_for_fold,
+                    test_data[TARGET],
+                    predictions,
+                )
+            ),
+            "balanced_accuracy": float(
+                balanced_accuracy_score(
+                    test_data[TARGET],
+                    predictions,
                 )
             ),
         })
 
-    if not actual_values:
-        raise ValueError(
-            "No valid chronological validation folds "
-            "were completed. Inspect the target distribution "
-            "across years."
-        )
-
-    model_metrics = calculate_metrics(
-        actual_values,
-        model_predictions,
-    )
-
     baseline_metrics = calculate_metrics(
-        actual_values,
+        baseline_actual,
         baseline_predictions,
     )
 
-    # ROC-AUC is not meaningful if validation labels
-    # contain only one class.
-    if len(set(actual_values)) == 2:
-        try:
-            # This is ROC-AUC for hard predictions, not
-            # probability-based discrimination.
-            model_metrics["roc_auc_hard_predictions"] = float(
-                roc_auc_score(
-                    actual_values,
-                    model_predictions,
-                )
-            )
-        except ValueError:
-            model_metrics["roc_auc_hard_predictions"] = None
-    else:
-        model_metrics["roc_auc_hard_predictions"] = None
+    # -----------------------------------------------------
+    # Select best candidate.
+    # -----------------------------------------------------
+
+    # Deterministic tie-breaker: candidate insertion order.
+    best_model_name = max(
+        results,
+        key=lambda name: (
+            results[name]["mean_fold_balanced_accuracy"]
+        ),
+    )
 
     return {
         "validation_method": (
             "Expanding-window chronological validation "
-            "grouped by Year"
+            "grouped by Year."
         ),
+
         "training_rule": (
             "Only earlier years are used for training."
         ),
-        "number_of_folds": len(fold_results),
-        "skipped_folds": skipped_folds,
-        "random_forest": model_metrics,
-        "majority_class_baseline": baseline_metrics,
-        "fold_results": fold_results,
-        "validation_records": len(actual_values),
+
+        "number_of_splits": number_of_splits,
+
+        "candidate_models": results,
+
+        "selected_model": best_model_name,
+
+        "selection_metric": (
+            "Mean fold balanced accuracy"
+        ),
+
+        "selection_score": results[
+            best_model_name
+        ]["mean_fold_balanced_accuracy"],
+
+        "majority_class_baseline": {
+            "metrics": baseline_metrics,
+            "fold_results": baseline_fold_results,
+        },
+
+        "validation_records": len(baseline_actual),
+
         "warning": (
-            "Results are exploratory. The dataset is small "
+            "Results are exploratory. The dataset is small, "
             "and its provenance and labels have not been "
             "independently verified."
         ),
     }
 
 
-# ---------------------------------------------------------
+# =========================================================
 # FINAL MODEL TRAINING
-# ---------------------------------------------------------
+# =========================================================
 
-def train_final_model(data):
+def train_final_model(data, selected_model_name):
     """
-    Fit the final deployment model on all validated data.
+    Train the selected algorithm on all validated records.
 
-    This model is not independently tested after fitting.
-    Evaluation results come from chronological validation.
+    This final model is not independently tested after fitting.
     """
 
-    model = create_pipeline()
+    candidates = create_model_candidates()
 
-    model.fit(
+    if selected_model_name not in candidates:
+        raise ValueError(
+            f"Unknown model: {selected_model_name}"
+        )
+
+    final_model = candidates[
+        selected_model_name
+    ]
+
+    final_model.fit(
         data[FEATURES],
         data[TARGET],
     )
 
-    return model
+    return final_model
 
 
-# ---------------------------------------------------------
-# MODEL SAVE
-# ---------------------------------------------------------
+# =========================================================
+# ATOMIC MODEL SAVE
+# =========================================================
 
 def save_model(model):
-    """
-    Save the trained model atomically.
-
-    This prevents an incomplete model file if saving fails.
-    """
 
     MODEL_PATH.parent.mkdir(
         parents=True,
@@ -738,6 +952,7 @@ def save_model(model):
     temporary_path = None
 
     try:
+
         with tempfile.NamedTemporaryFile(
             suffix=".pkl",
             prefix="disaster_model_",
@@ -761,6 +976,7 @@ def save_model(model):
         )
 
     finally:
+
         if (
             temporary_path is not None
             and temporary_path.exists()
@@ -768,15 +984,15 @@ def save_model(model):
             temporary_path.unlink()
 
 
-# ---------------------------------------------------------
+# =========================================================
 # MODEL SANITY CHECK
-# ---------------------------------------------------------
+# =========================================================
 
 def validate_saved_model(model):
     """
-    Verify that the fitted model can make a prediction.
+    Check that the trained model can perform inference.
 
-    This is a technical sanity check, not an accuracy test.
+    This is not an accuracy test.
     """
 
     sample = pd.DataFrame(
@@ -792,94 +1008,140 @@ def validate_saved_model(model):
 
     if len(prediction) != 1:
         raise RuntimeError(
-            "Model sanity check returned an invalid output."
+            "Invalid model output."
         )
 
     if int(prediction[0]) not in [0, 1]:
         raise RuntimeError(
-            "Model returned an unexpected target class."
+            "Unexpected model class."
         )
 
     return int(prediction[0])
 
 
-# ---------------------------------------------------------
+# =========================================================
 # EVALUATION REPORT
-# ---------------------------------------------------------
+# =========================================================
 
 def build_report(
     data,
     quality_report,
     evaluation,
     sanity_prediction,
+    selected_model_name,
 ):
-    """
-    Generate a complete machine-readable evaluation report.
-    """
+
+    selected_result = evaluation[
+        "candidate_models"
+    ][selected_model_name]
 
     return {
+
         "project": "AapdaSetu AI",
+
         "model_version": MODEL_VERSION,
+
         "generated_at_utc": datetime.now(
             timezone.utc
         ).isoformat(),
 
         "model": {
-            "algorithm": "RandomForestClassifier",
+
+            "selected_algorithm": selected_model_name,
+
+            "selection_metric": evaluation[
+                "selection_metric"
+            ],
+
+            "selection_score": evaluation[
+                "selection_score"
+            ],
+
+            "features": FEATURES,
+
+            "target": TARGET,
+
+            "selected_model_validation_metrics": (
+                selected_result["metrics"]
+            ),
+
             "preprocessing": [
                 "Median imputation",
+                (
+                    "Standard scaling for Logistic Regression"
+                    if selected_model_name == "Logistic Regression"
+                    else "No feature scaling"
+                ),
             ],
-            "features": FEATURES,
-            "target": TARGET,
-            "random_state": RANDOM_STATE,
-            "hyperparameters": {
-                "n_estimators": 300,
-                "max_depth": 4,
-                "min_samples_split": 4,
-                "min_samples_leaf": 2,
-                "class_weight": "balanced",
-            },
         },
 
         "dataset": {
+
             "filename": DATA_PATH.name,
+
             "records": int(len(data)),
+
             "years": sorted(
                 data[GROUP_COLUMN].unique().tolist()
             ),
+
             "quality": quality_report,
         },
 
         "evaluation": evaluation,
 
         "model_sanity_check": {
+
             "completed": True,
+
             "sample_prediction": sanity_prediction,
+
             "note": (
-                "This confirms technical inference only. "
-                "It does not demonstrate prediction accuracy."
+                "Technical inference check only. "
+                "It does not establish predictive accuracy."
             ),
         },
 
         "environment": {
+
             "python_version": platform.python_version(),
+
             "scikit_learn_version": sklearn.__version__,
+
             "numpy_version": np.__version__,
+
             "pandas_version": pd.__version__,
+
             "joblib_version": joblib.__version__,
         },
 
         "limitations": [
+
             "The supplied dataset is small.",
+
             "Dataset provenance has not been independently verified.",
+
             "Disaster event labels have not been independently verified.",
+
             "Rainfall accumulation duration is not documented.",
+
             "Only rainfall, temperature and humidity are used.",
+
             "The binary target does not identify disaster type.",
-            "Chronological validation does not establish geographic "
-            "generalization.",
+
+            "Chronological validation does not establish "
+            "geographic generalization.",
+
             "No independent external test dataset is available.",
+
+            "Model selection scores are based on the same "
+            "chronological validation procedure.",
+
+            "Probability estimates are not calibrated for "
+            "real-world risk interpretation.",
+
             "The final model is trained on all validated records.",
+
             "This model must not be used as an official disaster "
             "warning or emergency decision system.",
         ],
@@ -890,25 +1152,29 @@ def build_report(
         ),
 
         "production_readiness": {
+
             "status": "Not established",
+
             "reason": (
-                "Independent data verification, external "
-                "validation, calibration and operational "
-                "testing are still required."
+                "Independent data verification, external validation, "
+                "probability calibration and operational testing "
+                "are still required."
             ),
         },
     }
 
 
-# ---------------------------------------------------------
+# =========================================================
 # MAIN
-# ---------------------------------------------------------
+# =========================================================
 
 def main():
 
-    print("=" * 65)
-    print("AAPDASETU AI - TRAINING AND VALIDATION PIPELINE")
-    print("=" * 65)
+    print("=" * 70)
+    print("AAPDASETU AI - MODEL TRAINING AND EVALUATION")
+    print("=" * 70)
+
+    # 1. Dataset loading.
 
     print("\n[1/6] Loading and validating dataset...")
 
@@ -935,7 +1201,9 @@ def main():
         .to_string()
     )
 
-    print("\n[2/6] Checking dataset quality...")
+    # 2. Dataset quality.
+
+    print("\n[2/6] Dataset quality analysis...")
 
     print(
         json.dumps(
@@ -944,29 +1212,67 @@ def main():
         )
     )
 
-    print("\n[3/6] Running chronological validation...")
+    # 3. Chronological evaluation.
+
+    print("\n[3/6] Comparing classification algorithms...")
 
     evaluation = evaluate_chronologically(
         data
     )
 
-    print("\nRandom Forest evaluation:")
+    for model_name, result in evaluation[
+        "candidate_models"
+    ].items():
 
-    for metric in [
-        "accuracy",
-        "balanced_accuracy",
-        "precision",
-        "recall",
-        "f1_score",
-        "roc_auc_hard_predictions",
-    ]:
+        print(f"\n{model_name}:")
+
         print(
-            f"{metric}: "
-            f"{evaluation['random_forest'].get(metric)}"
+            "Accuracy:",
+            round(result["metrics"]["accuracy"], 4),
+        )
+
+        print(
+            "Balanced accuracy:",
+            round(
+                result["metrics"]["balanced_accuracy"],
+                4,
+            ),
+        )
+
+        print(
+            "Precision:",
+            round(result["metrics"]["precision"], 4),
+        )
+
+        print(
+            "Recall:",
+            round(result["metrics"]["recall"], 4),
+        )
+
+        print(
+            "F1-score:",
+            round(result["metrics"]["f1_score"], 4),
+        )
+
+        print(
+            "Probability ROC-AUC:",
+            result["metrics"]["roc_auc_probability"],
+        )
+
+        print(
+            "Mean fold balanced accuracy:",
+            round(
+                result["mean_fold_balanced_accuracy"],
+                4,
+            ),
         )
 
     print("\nMajority-class baseline:")
 
+    baseline_metrics = evaluation[
+        "majority_class_baseline"
+    ]["metrics"]
+
     for metric in [
         "accuracy",
         "balanced_accuracy",
@@ -974,33 +1280,57 @@ def main():
         "recall",
         "f1_score",
     ]:
+
         print(
             f"{metric}: "
-            f"{evaluation['majority_class_baseline'][metric]:.4f}"
+            f"{baseline_metrics[metric]:.4f}"
         )
+
+    print("\nSelected model:")
+
+    selected_model_name = evaluation[
+        "selected_model"
+    ]
+
+    print(selected_model_name)
+
+    print(
+        "Selection score:",
+        round(evaluation["selection_score"], 4),
+    )
 
     print("\nFold results:")
 
-    for fold in evaluation["fold_results"]:
-        print(
-            f"Fold {fold['fold']} | "
-            f"Train years: {fold['training_years']} | "
-            f"Test years: {fold['validation_years']} | "
-            f"Model accuracy: {fold['model_accuracy']:.4f} | "
-            f"Baseline accuracy: {fold['baseline_accuracy']:.4f}"
-        )
+    for model_name, result in evaluation[
+        "candidate_models"
+    ].items():
 
-    if evaluation["skipped_folds"]:
-        print("\nSkipped folds:")
+        print(f"\n{model_name}:")
 
-        for fold in evaluation["skipped_folds"]:
-            print(fold)
+        for fold in result["fold_results"]:
 
-    print("\n[4/6] Training final deployment model...")
+            print(
+                f"Fold {fold['fold']} | "
+                f"Train years: {fold['training_years']} | "
+                f"Validation years: {fold['validation_years']} | "
+                f"Balanced accuracy: "
+                f"{fold['metrics']['balanced_accuracy']:.4f}"
+            )
+
+    # 4. Final model training.
+
+    print("\n[4/6] Training selected final model...")
 
     final_model = train_final_model(
-        data
+        data,
+        selected_model_name,
     )
+
+    print(
+        f"Final algorithm: {selected_model_name}"
+    )
+
+    # 5. Sanity check and save.
 
     print("\n[5/6] Running model sanity check...")
 
@@ -1012,15 +1342,13 @@ def main():
         f"Sample prediction: {sanity_prediction}"
     )
 
-    print("\nSaving trained model...")
-
-    save_model(
-        final_model
-    )
+    save_model(final_model)
 
     print(
-        f"Model saved: {MODEL_PATH}"
+        f"Model saved successfully: {MODEL_PATH}"
     )
+
+    # 6. Evaluation report.
 
     print("\n[6/6] Generating evaluation report...")
 
@@ -1029,6 +1357,7 @@ def main():
         quality_report=quality_report,
         evaluation=evaluation,
         sanity_prediction=sanity_prediction,
+        selected_model_name=selected_model_name,
     )
 
     REPORT_PATH.write_text(
@@ -1044,19 +1373,25 @@ def main():
         f"Evaluation report saved: {REPORT_PATH}"
     )
 
-    print("\n" + "=" * 65)
+    print("\n" + "=" * 70)
     print("TRAINING PIPELINE COMPLETED SUCCESSFULLY")
-    print("=" * 65)
+    print("=" * 70)
 
     print("\nImportant:")
+
     print(
-        "Evaluation metrics are exploratory and do not "
+        "The evaluation results are exploratory and do not "
         "establish real-world disaster forecasting accuracy."
     )
 
     print(
-        "Use the same compatible dependency versions "
-        "for training and backend inference."
+        "The selected model was chosen using chronological "
+        "validation and then trained on all validated records."
+    )
+
+    print(
+        "Use compatible dependency versions for training "
+        "and backend inference."
     )
 
 
